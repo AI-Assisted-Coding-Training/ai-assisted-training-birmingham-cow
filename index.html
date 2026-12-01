@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Planning Poker is coming soon. A simple space for teams to estimate together, reveal their votes, and find agreement.">
-  <meta name="theme-color" content="#101523">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23b7adff'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-family='sans-serif' font-size='42' font-weight='700' fill='%23101523'%3E5%3C/text%3E%3C/svg%3E">
+  <meta name="description" content="Planning Poker is coming soon. Gather your herd for better estimates, with a little Highland spirit.">
+  <meta name="theme-color" content="#182923">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23182923'/%3E%3Cpath d='M20 28Q3 30 4 9Q11 22 24 20M44 28Q61 30 60 9Q53 22 40 20' fill='%23f2dfb6'/%3E%3Cpath d='M15 22L24 13L30 17L37 12L49 23L46 49L32 57L18 49Z' fill='%23be713c'/%3E%3Cellipse cx='32' cy='43' rx='13' ry='9' fill='%23e4b587'/%3E%3Cpath d='M24 42h3m10 0h3' stroke='%23452c20' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
   <title>Planning Poker | Coming soon</title>
   <style>
     :root {
       color-scheme: dark;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #101523;
-      color: #f5f6fa;
+      background: #182923;
+      color: #fbf3e5;
     }
 
     * { box-sizing: border-box; }
@@ -23,7 +23,7 @@
       min-height: 100svh;
       display: flex;
       flex-direction: column;
-      background: radial-gradient(ellipse at 75% 40%, #242c4a 0, transparent 60%);
+      background: radial-gradient(ellipse at 80% 40%, #344c3a 0, transparent 65%);
     }
 
     header, main, footer {
@@ -38,7 +38,7 @@
       font-size: 1.15rem;
     }
 
-    .brand-mark { color: #b7adff; margin-right: 0.6rem; }
+    .brand-mark { color: #eab17b; margin-right: 0.6rem; }
 
     main {
       flex: 1;
@@ -53,10 +53,10 @@
       display: inline-flex;
       align-items: center;
       gap: 0.55rem;
-      border: 1px solid #45415e;
+      border: 1px solid #69735a;
       border-radius: 2rem;
       padding: 0.45rem 0.85rem;
-      color: #d3cbff;
+      color: #f0c99a;
       font-size: 0.85rem;
       font-weight: 600;
     }
@@ -66,7 +66,7 @@
       width: 0.45rem;
       height: 0.45rem;
       border-radius: 50%;
-      background: #b7adff;
+      background: #eab17b;
     }
 
     h1 {
@@ -76,67 +76,53 @@
       line-height: 1.08;
     }
 
-    h1 span { color: #b7adff; }
+    h1 span { color: #eab17b; }
 
     .intro {
       max-width: 31rem;
-      color: #bdc3d5;
+      color: #c8d0bc;
       font-size: 1.15rem;
       line-height: 1.75;
     }
 
     .note {
       margin-top: 2rem;
-      color: #bdc3d5;
+      color: #c8d0bc;
       font-size: 0.9rem;
       line-height: 1.6;
     }
 
-    .cards {
-      position: relative;
-      height: 20rem;
+    .highland-scene {
+      width: 100%;
+      max-width: 30rem;
+      margin: 0 auto;
+      text-align: center;
     }
 
-    .card {
-      position: absolute;
-      top: 2rem;
-      left: calc(50% - 5.25rem);
-      width: 10.5rem;
-      height: 15rem;
-      display: grid;
-      place-items: center;
-      border: 1px solid #646686;
-      border-radius: 1rem;
-      background: #272e47;
-      box-shadow: 0 1.5rem 3rem #0005;
-      font-size: 4rem;
-      font-weight: 700;
+    .highland-scene svg {
+      display: block;
+      width: 100%;
+      height: auto;
     }
 
-    .card:first-child { transform: translateX(-4.5rem) rotate(-17deg); }
-    .card:nth-child(2) { transform: translateY(-0.75rem); background: #37365c; }
-    .card:last-child {
-      transform: translateX(4.5rem) rotate(17deg);
-      background: #b7adff;
-      color: #17192c;
-      border-color: #d4ccff;
+    figcaption {
+      margin-top: 0.75rem;
+      color: #c8d0bc;
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
     }
 
     footer {
       padding-block: 1.5rem;
-      border-top: 1px solid #30364a;
-      color: #a6aec4;
+      border-top: 1px solid #465647;
+      color: #c8d0bc;
       font-size: 0.8rem;
       line-height: 1.6;
     }
 
     @media (max-width: 700px) {
       main { grid-template-columns: 1fr; gap: 2rem; padding-block: 2rem; }
-      .cards { height: 19rem; }
-    }
-
-    @media (max-width: 360px) {
-      .cards { transform: scale(0.85); transform-origin: center; }
+      .highland-scene { max-width: 24rem; }
     }
   </style>
 </head>
@@ -146,15 +132,60 @@
     <section aria-labelledby="headline">
       <div class="status">Coming soon</div>
       <h1 id="headline">Better estimates.<br><span>Made together.</span></h1>
-      <p class="intro">A simple space for your team to vote, reveal, and agree. Less guesswork. More shared understanding.</p>
-      <p class="note">We're getting the cards ready. Check back soon.</p>
+      <p class="intro">Gather your herd. A simple space for your team to vote, reveal, and agree. Less guesswork. A little Highland spirit.</p>
+      <p class="note">Our shaggy friend is getting the cards ready. Check back soon.</p>
     </section>
-    <div class="cards" aria-hidden="true">
-      <div class="card">3</div>
-      <div class="card">5</div>
-      <div class="card">8</div>
-    </div>
+    <figure class="highland-scene">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 440" role="img" aria-labelledby="cow-title cow-description">
+        <title id="cow-title">Your Highland planning partner</title>
+        <desc id="cow-description">A ginger Highland cow with sweeping cream horns and a shaggy fringe peeks over planning poker cards numbered 3, 5, and 8, against green rolling hills.</desc>
+        <defs>
+          <clipPath id="landscape">
+            <circle cx="240" cy="224" r="202"/>
+          </clipPath>
+        </defs>
+        <g clip-path="url(#landscape)">
+          <circle cx="240" cy="224" r="202" fill="#334d3c"/>
+          <circle cx="347" cy="106" r="37" fill="#e6c997"/>
+          <path d="M20 260 121 131 203 237 290 151 465 296V440H20Z" fill="#50644b"/>
+          <path d="m92 169 29-38 30 39-30-13Z" fill="#afbaa0"/>
+          <path d="M0 302Q110 207 243 294T480 274V440H0Z" fill="#718060"/>
+          <path d="M0 357Q129 274 265 340T480 318V440H0Z" fill="#425d43"/>
+          <path d="m78 345 3-17m-3 10-9-6m324 28 4-23m-2 12 9-7" fill="none" stroke="#a2af80" stroke-width="3" stroke-linecap="round"/>
+        </g>
+        <ellipse cx="240" cy="402" rx="131" ry="15" fill="#10251d" opacity="0.35"/>
+        <path d="M148 195C94 192 55 146 65 80C77 119 99 139 156 143Z" fill="#f2dfb6"/>
+        <path d="M332 195C386 192 425 146 415 80C403 119 381 139 324 143Z" fill="#f2dfb6"/>
+        <path d="M148 195C104 190 77 161 69 124C91 158 121 164 152 160ZM332 195C376 190 403 161 411 124C389 158 359 164 328 160Z" fill="#ccb78e"/>
+        <path d="M170 181Q111 147 112 199Q124 228 173 217ZM310 181Q369 147 368 199Q356 228 307 217Z" fill="#a75b32"/>
+        <path d="m155 190-31-4q5 20 33 18m168-14 31-4q-5 20-33 18" fill="#df9c69"/>
+        <path d="M148 321Q144 262 162 231H318Q336 262 332 321L356 374L326 368L320 393L294 382L274 399L243 388L214 399L188 382L160 393L154 368L126 374Z" fill="#9b502d"/>
+        <path d="M153 167Q165 122 240 126Q315 122 327 167L335 244L319 278L312 303L286 307L267 324L239 316L212 324L192 307L167 303L160 278L145 244Z" fill="#be713c"/>
+        <path d="m169 221-7 32 17-11-3 37m134-58 7 32-17-11 3 37" fill="none" stroke="#d58a4c" stroke-width="7" stroke-linecap="round"/>
+        <ellipse cx="199" cy="230" rx="7" ry="9" fill="#30261e"/>
+        <ellipse cx="281" cy="230" rx="7" ry="9" fill="#30261e"/>
+        <circle cx="201" cy="227" r="2" fill="#fff5df"/>
+        <circle cx="283" cy="227" r="2" fill="#fff5df"/>
+        <path d="M148 182L163 148L179 151L193 128L209 138L230 118L248 132L271 123L283 140L305 138L325 164L336 207L312 196L310 225L287 207L273 228L258 202L239 235L222 209L204 227L190 204L168 218L171 193L147 205Z" fill="#d58a4c"/>
+        <path d="m192 160-9 24m40-35-9 39m37-41-7 48m35-35 10 26" fill="none" stroke="#e8a361" stroke-width="6" stroke-linecap="round"/>
+        <ellipse cx="240" cy="276" rx="59" ry="37" fill="#e4b587"/>
+        <ellipse cx="215" cy="271" rx="7" ry="5" fill="#70462f"/>
+        <ellipse cx="265" cy="271" rx="7" ry="5" fill="#70462f"/>
+        <path d="M225 290Q240 298 255 290" fill="none" stroke="#875338" stroke-width="3" stroke-linecap="round"/>
+        <g stroke="#dac9a6" stroke-width="2">
+          <rect x="139" y="319" width="72" height="93" rx="9" fill="#f5e8cb" transform="rotate(-14 175 365)"/>
+          <rect x="204" y="309" width="72" height="99" rx="9" fill="#fbf3e5"/>
+          <rect x="269" y="319" width="72" height="93" rx="9" fill="#eab17b" transform="rotate(14 305 365)"/>
+        </g>
+        <g fill="#354732" font-family="system-ui, sans-serif" font-size="39" font-weight="700" text-anchor="middle">
+          <text x="175" y="379" transform="rotate(-14 175 365)">3</text>
+          <text x="240" y="373">5</text>
+          <text x="305" y="379" transform="rotate(14 305 365)">8</text>
+        </g>
+      </svg>
+      <figcaption>Big horns. Small estimates. Happy herd.</figcaption>
+    </figure>
   </main>
-  <footer>Planning Poker &middot; A little alignment goes a long way.</footer>
+  <footer>Planning Poker &middot; Bringing the herd together, one estimate at a time.</footer>
 </body>
 </html>

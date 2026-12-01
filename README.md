@@ -22,7 +22,7 @@ Preflight check: Copilot Chat must reply to `Hello`.
 2. Open it in VS Code.
 3. Open Copilot Chat and start working with the agent.
 
-To preview the coming-soon page locally, open `index.html` in a browser. No installation or build step is needed.
+To preview the Highland cow-themed coming-soon page locally, open `index.html` in a browser. Its illustration, favicon, and styles are all inline; no installation, external assets, or build step is needed.
 
 ## Project structure
 
