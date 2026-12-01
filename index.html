@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Planning Poker is coming soon. A simple space for teams to estimate together, reveal their votes, and find agreement.">
+  <meta name="theme-color" content="#101523">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23b7adff'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-family='sans-serif' font-size='42' font-weight='700' fill='%23101523'%3E5%3C/text%3E%3C/svg%3E">
+  <title>Planning Poker | Coming soon</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #101523;
+      color: #f5f6fa;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(ellipse at 75% 40%, #242c4a 0, transparent 60%);
+    }
+
+    header, main, footer {
+      width: min(100% - 3rem, 68rem);
+      margin-inline: auto;
+    }
+
+    header {
+      padding-block: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      font-size: 1.15rem;
+    }
+
+    .brand-mark { color: #b7adff; margin-right: 0.6rem; }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      align-items: center;
+      gap: 3rem;
+      padding-block: 4rem;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      border: 1px solid #45415e;
+      border-radius: 2rem;
+      padding: 0.45rem 0.85rem;
+      color: #d3cbff;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .status::before {
+      content: "";
+      width: 0.45rem;
+      height: 0.45rem;
+      border-radius: 50%;
+      background: #b7adff;
+    }
+
+    h1 {
+      margin: 1.5rem 0;
+      font-size: clamp(2.7rem, 6vw, 4.8rem);
+      letter-spacing: -0.055em;
+      line-height: 1.08;
+    }
+
+    h1 span { color: #b7adff; }
+
+    .intro {
+      max-width: 31rem;
+      color: #bdc3d5;
+      font-size: 1.15rem;
+      line-height: 1.75;
+    }
+
+    .note {
+      margin-top: 2rem;
+      color: #bdc3d5;
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+
+    .cards {
+      position: relative;
+      height: 20rem;
+    }
+
+    .card {
+      position: absolute;
+      top: 2rem;
+      left: calc(50% - 5.25rem);
+      width: 10.5rem;
+      height: 15rem;
+      display: grid;
+      place-items: center;
+      border: 1px solid #646686;
+      border-radius: 1rem;
+      background: #272e47;
+      box-shadow: 0 1.5rem 3rem #0005;
+      font-size: 4rem;
+      font-weight: 700;
+    }
+
+    .card:first-child { transform: translateX(-4.5rem) rotate(-17deg); }
+    .card:nth-child(2) { transform: translateY(-0.75rem); background: #37365c; }
+    .card:last-child {
+      transform: translateX(4.5rem) rotate(17deg);
+      background: #b7adff;
+      color: #17192c;
+      border-color: #d4ccff;
+    }
+
+    footer {
+      padding-block: 1.5rem;
+      border-top: 1px solid #30364a;
+      color: #a6aec4;
+      font-size: 0.8rem;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 700px) {
+      main { grid-template-columns: 1fr; gap: 2rem; padding-block: 2rem; }
+      .cards { height: 19rem; }
+    }
+
+    @media (max-width: 360px) {
+      .cards { transform: scale(0.85); transform-origin: center; }
+    }
+  </style>
+</head>
+<body>
+  <header><span class="brand-mark" aria-hidden="true">///</span>Planning Poker</header>
+  <main>
+    <section aria-labelledby="headline">
+      <div class="status">Coming soon</div>
+      <h1 id="headline">Better estimates.<br><span>Made together.</span></h1>
+      <p class="intro">A simple space for your team to vote, reveal, and agree. Less guesswork. More shared understanding.</p>
+      <p class="note">We're getting the cards ready. Check back soon.</p>
+    </section>
+    <div class="cards" aria-hidden="true">
+      <div class="card">3</div>
+      <div class="card">5</div>
+      <div class="card">8</div>
+    </div>
+  </main>
+  <footer>Planning Poker &middot; A little alignment goes a long way.</footer>
+</body>
+</html>
