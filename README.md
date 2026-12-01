@@ -1,6 +1,6 @@
-# Planning Poker
+# Udder Consensus
 
-A web application for agile estimation. Team members join a shared room, vote privately on a work item, reveal the votes together and agree on an estimate.
+A planning poker web application for agile estimation. Team members join a shared room, vote privately on a work item, reveal the votes together and agree on an estimate.
 
 ## Overview
 
