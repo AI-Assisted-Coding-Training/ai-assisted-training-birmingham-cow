@@ -22,17 +22,25 @@ Preflight check: Copilot Chat must reply to `Hello`.
 2. Open it in VS Code.
 3. Open Copilot Chat and start working with the agent.
 
+To preview the coming-soon page locally, open `index.html` in a browser. No installation or build step is needed.
+
 ## Project structure
 
 | Path | Contents |
 |---|---|
+| `index.html` | Complete coming-soon page, including its styles |
+| `.github/workflows/deploy-pages.yml` | GitHub Pages deployment workflow |
 | `docs/` | Project documentation, including the [API contract](docs/api-contract.md) |
 | `.agents/skills/` | Agent skills |
 | `AGENTS.md` | Instructions for AI agents working in this repository |
 
 ## Deployment
 
-The application is built as a static site and deployed to GitHub Pages.
+The application is served as a static site on [GitHub Pages](https://ai-assisted-coding-training.github.io/ai-assisted-training-birmingham-cow/).
+
+Merging changes into `main` triggers the **Deploy GitHub Pages** workflow. It publishes only `index.html`, leaving repository documentation and other files out of the site. The workflow can also be run manually from the Actions tab.
+
+Repository **Settings > Pages > Build and deployment > Source** must be set to **GitHub Actions**. The `github-pages` environment must allow deployments from `main`.
 
 ## How we work
 
