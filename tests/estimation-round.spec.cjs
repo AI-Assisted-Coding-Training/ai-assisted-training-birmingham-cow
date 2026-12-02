@@ -56,10 +56,18 @@ function statuses(page) {
   return roster(page).locator(".cow-status");
 }
 
-async function enterField(page, url, name, action) {
+async function selectBreed(form, breed) {
+  await form.locator("summary").click();
+  await form.getByRole("button", { name: breed, exact: true }).click();
+}
+
+async function enterField(page, url, name, action, breed = "Highland", code) {
   await page.goto(url);
-  await page.getByRole("textbox", { name: "Your name" }).fill(name);
-  await page.getByRole("button", { name: action }).click();
+  const form = page.locator(code ? "#join-form" : "#entry-form");
+  if (code) await form.getByRole("textbox", { name: "Join code" }).fill(code);
+  await form.getByRole("textbox", { name: "Your name" }).fill(name);
+  await selectBreed(form, breed);
+  await form.getByRole("button", { name: action }).click();
   await expect(page.getByRole("heading", { name: "Estimation field" })).toBeVisible({ timeout: 15_000 });
 }
 
@@ -80,11 +88,16 @@ test("plays a private Fibonacci round across separate sessions, including a late
     await host.getByRole("button", { name: "Copy link" }).click();
     await expect(host.getByText("Link copied.")).toBeVisible();
     expect(await host.evaluate(() => navigator.clipboard.readText())).toBe(shareLink);
+    const joinCode = new URL(shareLink).searchParams.get("room");
+    await expect(host.getByRole("textbox", { name: "Field join code" })).toHaveValue(joinCode);
+    await host.getByRole("button", { name: "Copy code" }).click();
+    await expect(host.getByText("Code copied.")).toBeVisible();
+    expect(await host.evaluate(() => navigator.clipboard.readText())).toBe(joinCode);
 
     const voter = await voterContext.newPage();
     const observer = await observerContext.newPage();
-    await enterField(voter, shareLink, "Voter", "Join field");
-    await enterField(observer, shareLink, "Observer", "Join field");
+    await enterField(voter, site, "Voter", "Join field", "Jersey", joinCode);
+    await enterField(observer, shareLink, "Observer", "Join field", "Guernsey");
     const pages = [host, voter, observer];
 
     for (const [index, page] of pages.entries()) {
@@ -93,6 +106,9 @@ test("plays a private Fibonacci round across separate sessions, including a late
       const cows = roster(page);
       await expect(cows.locator(".cow-name")).toHaveText(["Host", "Voter", "Observer"]);
       await expect(cows.locator(".cow-art")).toHaveCount(3);
+      expect(await visibleBreeds(page)).toEqual(["highland", "jersey", "guernsey"]);
+      await expect(page.getByRole("button", { name: "Copy code" })).toHaveCount(index === 0 ? 1 : 0);
+      await expect(page.getByText("You're the only one here. Check the code is right.")).toBeHidden();
       await expect(cows.locator(".cow-you:visible")).toHaveCount(1);
       await expect(cows.nth(index).locator(".cow-you")).toBeVisible();
       await expect(cows.nth(index)).toHaveClass(/is-self/);
@@ -115,6 +131,7 @@ test("plays a private Fibonacci round across separate sessions, including a late
 
     for (const page of pages) {
       await expect(statuses(page)).toHaveText(["Voted", "Voted", "Waiting"]);
+      expect(await visibleBreeds(page)).toEqual(["highland", "jersey", "guernsey"]);
       await expect(roster(page).locator(".cow-tag:visible")).toHaveText(["\u2713", "\u2713"]);
       await expect(page.locator("#agreed-estimate")).toBeHidden();
     }
@@ -126,13 +143,14 @@ test("plays a private Fibonacci round across separate sessions, including a late
       await expect(page.locator("#card-dock")).toBeHidden();
     }
     const late = await lateContext.newPage();
-    await enterField(late, shareLink, "Late joiner", "Join field");
+    await enterField(late, shareLink, "Late joiner", "Join field", "Friesian");
     pages.push(late);
     for (const page of pages) {
       await expect(page.locator("#card-dock")).toBeHidden();
       await expect(cardButtons(page)).toHaveCount(0);
       await expect(page.getByText("Votes are revealed. Wait for the host to reset the round.")).toBeVisible();
       await expect(statuses(page)).toHaveText(["8", "?", "No vote", "No vote"]);
+      expect(await visibleBreeds(page)).toEqual(["highland", "jersey", "guernsey", "friesian"]);
       await expect(roster(page).locator(".cow-tag:visible")).toHaveText(["8", "?"]);
       await expect(page.locator("#agreed-estimate")).toBeVisible();
       await expect(page.locator("#estimate-value")).toHaveText("8");
@@ -147,6 +165,7 @@ test("plays a private Fibonacci round across separate sessions, including a late
     await reset.click();
     for (const page of pages) {
       await expect(statuses(page)).toHaveText(["Waiting", "Waiting", "Waiting", "Waiting"]);
+      expect(await visibleBreeds(page)).toEqual(["highland", "jersey", "guernsey", "friesian"]);
       await expect(roster(page).locator(".cow-tag:visible")).toHaveCount(0);
       await expect(page.locator("#agreed-estimate")).toBeHidden();
       await expect(page.locator(".mown-lettering")).toBeHidden();
@@ -303,7 +322,9 @@ test("shuffles the preview without connecting and gives same-name fields differe
     await expect(preview).not.toHaveText(initialName);
     await expect(preview).toHaveText("Moovelous Estimates");
     expect(requestedRooms).toHaveLength(links.length);
-    await page.getByRole("textbox", { name: "Your name" }).fill(host);
+    const form = page.getByRole("form", { name: "Create a field" });
+    await form.getByRole("textbox", { name: "Your name" }).fill(host);
+    await selectBreed(form, "Highland");
     await page.getByRole("button", { name: "Create field" }).click();
     await expect(page.locator("#field-fence").getByRole("heading")).toHaveText("Moovelous Estimates");
     await expect(page).toHaveTitle("Moovelous Estimates | Udder Consensus");
@@ -350,7 +371,7 @@ test("fits 50 cows at desktop and phone widths without moving survivors during r
     socket.send(JSON.stringify({ type: "welcome", userId: users[0].id }));
     update(users.slice(0, 1));
   });
-  await enterField(page, site, users[0].name, "Create field");
+  await enterField(page, site, users[0].name.slice(0, 20), "Create field");
 
   const cows = roster(page);
   const positions = () => cows.evaluateAll((tiles) => Object.fromEntries(tiles.map((tile) => {
@@ -947,7 +968,8 @@ async function openBreedField(page, draws) {
   }, draws);
   let socket;
   const update = (users, votes = null) => socket.send(JSON.stringify({
-    type: "state", hostId: breedUsers[0].id, revealed: votes !== null, votes, users
+    type: "state", hostId: breedUsers[0].id, revealed: votes !== null, votes,
+    users: users.map((user) => user.id === breedUsers[1].id ? { ...user, name: `${user.name}^unknown^jersey` } : user)
   }));
   await page.routeWebSocket(backend, (route) => {
     socket = route;
@@ -975,6 +997,7 @@ test("draws breeds independently per screen and allows repeat breeds without sho
       await expect(cows).toHaveCount(breedUsers.length);
       expect(await visibleBreeds(page)).toEqual(order.map(([, breed]) => breed));
       await expect(cows.locator(".cow-name")).toHaveText(breedUsers.map(({ name }) => name));
+      await expect(cows.nth(1).getByRole("button", { name: "Moo: Blair", exact: true })).toHaveCount(1);
       const field = page.getByRole("region", { name: "Participants" });
       const breedName = /highland|jersey|guernsey|friesian/i;
       await expect(field).not.toContainText(breedName);
@@ -1022,30 +1045,155 @@ test("keeps a cow's breed through round updates and draws again after departure"
   expect(await visibleBreeds(page)).toEqual(["highland", "friesian", "guernsey", "friesian", "jersey"]);
 });
 
-test("validates the trimmed name before opening a socket", async ({ page }) => {
-  const connections = [];
+async function mockEntry(page, onConnection) {
   await page.routeWebSocket(backend, (route) => {
-    const name = new URL(route.url()).searchParams.get("name");
-    connections.push(name);
+    const params = new URL(route.url()).searchParams;
+    onConnection(params, route);
     route.send(JSON.stringify({ type: "welcome", userId: "self" }));
     route.send(JSON.stringify({
       type: "state", hostId: "self", revealed: false, votes: null,
-      users: [{ id: "self", name, hasVoted: false }]
+      users: [{ id: "self", name: params.get("name"), hasVoted: false }]
     }));
   });
+}
+
+test("validates and tidies join codes before opening a socket", async ({ page }) => {
+  const rooms = [];
+  await mockEntry(page, (params) => rooms.push(params.get("room")));
   await page.goto(site);
-  const nameInput = page.getByRole("textbox", { name: "Your name" });
-  const create = page.getByRole("button", { name: "Create field" });
-  for (const invalid of ["", "   ", "a".repeat(33)]) {
-    await nameInput.fill(invalid);
-    await create.click();
-    await expect(page.getByText("Please enter a name between 1 and 32 characters.")).toBeVisible();
-    await expect(nameInput).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("heading", { name: "Better estimates. Moo'd together." })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Create a field" })).toBeVisible();
+  const form = page.getByRole("form", { name: "Join a field" });
+  const code = form.getByRole("textbox", { name: "Join code" });
+  await expect(form.getByRole("textbox", { name: "Your name" })).toBeVisible();
+  const atLimit = ["a".repeat(32), "b".repeat(32), "c".repeat(32), "d".repeat(29)].join("-");
+  for (const invalid of ["", "abc", "a".repeat(33), "test--room", "test_room", `${atLimit}d`, `${site}?other=test-room`]) {
+    await code.fill(invalid);
+    await form.getByRole("button", { name: "Join field" }).click();
+    await expect(form.getByRole("status")).toContainText("That join code doesn't look right.");
+    await expect(code).toHaveAttribute("aria-invalid", "true");
   }
-  expect(connections).toEqual([]);
-  await enterField(page, site, " A ", "Create field");
-  await enterField(page, site, "a".repeat(32), "Create field");
-  expect(connections).toEqual(["A", "a".repeat(32)]);
+  expect(rooms).toEqual([]);
+  for (const [value, expected] of [
+    ["TEST-ROOM", "test-room"],
+    ["  TEST   ROOM  ", "test-room"],
+    [` ${site}?room=TEST%20ROOM#ignored `, "test-room"],
+    [atLimit, atLimit]
+  ]) {
+    await enterField(page, site, "Guest", "Join field", "Highland", value);
+    expect(rooms.at(-1)).toBe(expected);
+    await page.getByRole("button", { name: "Back to start" }).click();
+    await expect(code).toHaveValue(expected);
+  }
+  expect(rooms).toHaveLength(4);
+});
+
+for (const mode of ["create", "code", "link"]) {
+  test(`applies the same name and illustrated breed rules when entering by ${mode}`, async ({ page, context }) => {
+    const names = [];
+    await mockEntry(page, (params) => names.push(params.get("name")));
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.setViewportSize({ width: mode === "code" ? 320 : 1280, height: 720 });
+    const room = "test-room";
+    const url = mode === "link" ? `${site}?room=${room}` : site;
+    const form = page.locator(mode === "code" ? "#join-form" : "#entry-form");
+    const submit = form.getByRole("button", { name: mode === "create" ? "Create field" : "Join field" });
+    const name = form.getByRole("textbox", { name: "Your name" });
+    const summary = form.locator("summary");
+    const open = async () => {
+      await page.goto(url);
+      if (mode === "code") await form.getByRole("textbox", { name: "Join code" }).fill(room);
+    };
+
+    await open();
+    for (const invalid of ["", "   ", "a".repeat(21), `${"a".repeat(20)}\u{20BB7}`, "typed^name", "pasted^name"]) {
+      await name.fill("");
+      if (invalid.startsWith("typed")) await name.pressSequentially(invalid);
+      else if (invalid.startsWith("pasted")) {
+        await page.evaluate((text) => navigator.clipboard.writeText(text), invalid);
+        await name.press(process.platform === "darwin" ? "Meta+v" : "Control+v");
+        await expect(name).toHaveValue(invalid);
+      } else await name.fill(invalid);
+      await submit.click();
+      await expect(form.getByRole("status")).toHaveText("Please enter a name between 1 and 20 characters without ^.");
+      await expect(name).toBeFocused();
+    }
+    await name.fill("Valid");
+    await submit.click();
+    await expect(form.getByRole("status")).toHaveText("Please choose a cow breed.");
+    await expect(summary).toBeFocused();
+    expect(names).toEqual([]);
+
+    const breeds = ["Highland", "Jersey", "Guernsey", "Friesian"];
+    await summary.press("Space");
+    for (const breed of breeds) {
+      const option = form.getByRole("button", { name: breed, exact: true });
+      await expect(option.locator(`svg [data-variant="${breed.toLowerCase()}"]`).first()).toBeVisible();
+    }
+    await page.keyboard.press("Tab");
+    const firstOption = form.getByRole("button", { name: "Highland", exact: true });
+    await expect(firstOption).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(summary).toBeFocused();
+    await expect(firstOption).toBeHidden();
+
+    for (const [index, breed] of breeds.entries()) {
+      if (index) await open();
+      const valid = index === 0 ? "a".repeat(17) + "\u{20BB7}".repeat(3) : index % 2 ? "a".repeat(20) : "A";
+      if (index === 0) {
+        await summary.press("Space");
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Space");
+        await name.fill("a".repeat(16) + "\u{20BB7}".repeat(4));
+        await submit.click();
+        await expect(form.getByRole("status")).toHaveText("That name is too long to use with this cow breed. Try a shorter name.");
+        await expect(name).toBeFocused();
+        expect(names).toEqual([]);
+      } else {
+        await selectBreed(form, breed);
+      }
+      await name.fill(` ${valid} `);
+      await expect(summary).toHaveText(`Cow breed: ${breed}`);
+      await submit.click();
+      await expect(roster(page).first()).toHaveAttribute("data-breed", breed.toLowerCase());
+      await expect(roster(page).locator(".cow-name")).toHaveText(valid);
+      await expect(roster(page).getByRole("button", { name: `Moo: ${valid}`, exact: true })).toHaveCount(1);
+      expect(names.at(-1)).toBe(`${valid}^${breed.toLowerCase()}`);
+    }
+    expect(names).toHaveLength(breeds.length);
+  });
+}
+
+test("warns only a solo code-joining host and leaves the socket on return to start", async ({ page }) => {
+  const soloRoom = "solo-room";
+  let connection;
+  let closed = false;
+  await mockEntry(page, (params, route) => {
+    if (params.get("room") !== soloRoom) return;
+    connection = route;
+    route.onClose(() => { closed = true; });
+  });
+  const warning = page.getByText("You're the only one here. Check the code is right.", { exact: true });
+  await enterField(page, site, "Host", "Create field");
+  await expect(warning).toBeHidden();
+  await enterField(page, `${site}?room=test-room`, "Guest", "Join field");
+  await expect(warning).toBeHidden();
+  await enterField(page, site, "Guest", "Join field", "Highland", soloRoom);
+  const self = { id: "self", name: "Guest^highland", hasVoted: false };
+  const other = { id: "other", name: "Other", hasVoted: false };
+  const update = (users) => connection.send(JSON.stringify({
+    type: "state", hostId: "self", revealed: false, votes: null, users
+  }));
+  await expect(warning).toBeVisible();
+  update([self, other]);
+  await expect(warning).toBeHidden();
+  update([self]);
+  await expect(warning).toBeVisible();
+  await page.getByRole("button", { name: "Back to start" }).click();
+  await expect(page.getByRole("textbox", { name: "Join code" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Create field" })).toBeVisible();
+  await expect(page).toHaveTitle("Udder Consensus | Planning poker");
+  await expect.poll(() => closed).toBe(true);
 });
 
 for (const [path, reason] of [["/full", "the handshake is rejected with HTTP 403"], ["/unavailable", "the connection fails"]]) {
@@ -1060,6 +1208,7 @@ for (const [path, reason] of [["/full", "the handshake is rejected with HTTP 403
     const name = page.getByRole("textbox", { name: "Your name" });
     const joinField = page.getByRole("button", { name: "Join field" });
     await name.fill("Guest");
+    await selectBreed(page.locator("#entry-form"), "Highland");
     await joinField.click();
     await expect(page.getByText("Couldn't join. This field may be full or the connection is unavailable. Try again.")).toBeVisible();
     await expect(joinField).toBeEnabled();

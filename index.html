@@ -111,6 +111,29 @@
     .feedback { color: #f0c99a; }
     .feedback:empty { margin: 0; }
 
+    .entry-forms {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+      gap: 0 1.25rem;
+    }
+
+    .entry-forms form > :is(label, button, details) { margin-top: 0.75rem; }
+    .breed-picker summary {
+      padding: 0.65rem 0.75rem;
+      border: 1px solid #aeb9a3;
+      border-radius: 0.5rem;
+      cursor: pointer;
+    }
+    .breed-options { display: grid; gap: 0.25rem; margin-top: 0.25rem; }
+    .breed-options button {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: #294239;
+      color: inherit;
+    }
+    .breed-options .cow-art { width: 3rem; flex: none; }
+
     fieldset {
       margin: 0;
       padding: 0;
@@ -151,6 +174,9 @@
     #share { flex: 1 1 16rem; min-width: 0; }
     #share label { font-size: 0.8rem; }
     .field-toolbar .controls { flex-wrap: nowrap; gap: 0.35rem; margin-top: 0; }
+    #share .controls + label { margin-top: 0.25rem; }
+    #code-warning { flex-basis: 100%; }
+    #code-warning p { display: inline; margin: 0 0.5rem 0 0; }
     .field-toolbar :is(input, button) { min-height: 2rem; padding-block: 0.2rem; }
     .field-toolbar button { white-space: nowrap; }
     .field-toolbar > .feedback:not(:empty) { flex-basis: 100%; margin: 0; }
@@ -382,18 +408,18 @@
       background: #6d4816;
     }
     .cow-art [data-variant] { display: none; }
-    .cow-tile[data-breed="highland"] { --coat: url(#coat-highland); --face: url(#coat-highland); }
-    .cow-tile[data-breed="jersey"] { --coat: url(#coat-jersey); --face: url(#face-jersey); }
-    .cow-tile[data-breed="guernsey"], .cow-tile[data-breed="friesian"] {
+    [data-breed="highland"] { --coat: url(#coat-highland); --face: url(#coat-highland); }
+    [data-breed="jersey"] { --coat: url(#coat-jersey); --face: url(#face-jersey); }
+    [data-breed="guernsey"], [data-breed="friesian"] {
       --coat: url(#coat-white);
       --face: url(#coat-white);
     }
-    .cow-tile[data-breed="highland"] [data-variant="highland"],
-    .cow-tile[data-breed="jersey"] [data-variant="jersey"],
-    .cow-tile[data-breed="guernsey"] [data-variant="guernsey"],
-    .cow-tile[data-breed="friesian"] [data-variant="friesian"],
-    .cow-tile:not([data-breed="highland"]) [data-variant="smooth"],
-    .cow-tile:not([data-breed="jersey"]) [data-variant="small-eyes"] { display: inline; }
+    [data-breed="highland"] [data-variant="highland"],
+    [data-breed="jersey"] [data-variant="jersey"],
+    [data-breed="guernsey"] [data-variant="guernsey"],
+    [data-breed="friesian"] [data-variant="friesian"],
+    [data-breed]:not([data-breed="highland"]) [data-variant="smooth"],
+    [data-breed]:not([data-breed="jersey"]) [data-variant="small-eyes"] { display: inline; }
     .cow-tail {
       transform-origin: 27px 43px;
       animation: tail-swish 3.8s ease-in-out infinite;
@@ -560,21 +586,31 @@
   <main>
     <div id="entry" class="entry">
       <section aria-labelledby="headline">
-        <h1 id="headline">Better estimates.<br><span>Made together.</span></h1>
-        <p id="entry-intro" class="intro">Create a field and share the link. Your team can vote privately and reveal their estimates together.</p>
-        <form id="entry-form" novalidate>
-          <div id="field-name-picker" class="controls" hidden>
-            <p class="hint" aria-live="polite">Field name: <strong id="field-name-preview"></strong></p>
-            <button id="shuffle-name" type="button">Shuffle</button>
-          </div>
-          <label for="display-name">Your name</label>
-          <p id="name-hint" class="hint">Use 1 to 32 characters.</p>
-          <div class="controls">
-            <input id="display-name" type="text" autocomplete="nickname" required aria-describedby="name-hint entry-status">
+        <h1 id="headline">Better estimates.<br><span>Moo'd together.</span></h1>
+        <p id="entry-intro" class="intro">Create a field or join with a link or code. Your team can vote privately and reveal their estimates together.</p>
+        <div class="entry-forms">
+          <form id="entry-form" aria-labelledby="create-title" novalidate>
+            <h2 id="create-title">Create a field</h2>
+            <div id="field-name-picker" class="controls" hidden>
+              <p class="hint" aria-live="polite">Field name: <strong id="field-name-preview"></strong></p>
+              <button id="shuffle-name" type="button">Shuffle</button>
+            </div>
+            <label for="display-name">Your name</label>
+            <p id="name-hint" class="hint">Use 1 to 20 characters, without ^.</p>
+            <input id="display-name" name="name" type="text" autocomplete="nickname" required aria-describedby="name-hint entry-status">
             <button id="start" type="submit">Create field</button>
-          </div>
-          <p id="entry-status" class="feedback" role="status"></p>
-        </form>
+            <p id="entry-status" class="feedback" role="status"></p>
+          </form>
+          <form id="join-form" aria-labelledby="join-title" novalidate hidden>
+            <h2 id="join-title">Join a field</h2>
+            <label for="join-code">Join code</label>
+            <input id="join-code" type="text" autocapitalize="off" spellcheck="false" required aria-describedby="join-status">
+            <label for="join-name">Your name</label>
+            <input id="join-name" name="name" type="text" autocomplete="nickname" required aria-describedby="name-hint join-status">
+            <button id="join" type="submit">Join field</button>
+            <p id="join-status" class="feedback" role="status"></p>
+          </form>
+        </div>
       </section>
       <figure class="highland-scene">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 440" role="img" aria-labelledby="cow-title cow-description">
@@ -637,6 +673,11 @@
             <input id="share-link" type="url" readonly>
             <button id="copy-link" type="button">Copy link</button>
           </div>
+          <label for="share-code">Field join code</label>
+          <div class="controls">
+            <input id="share-code" type="text" readonly>
+            <button id="copy-code" type="button">Copy code</button>
+          </div>
           <p id="copy-status" class="feedback" role="status"></p>
         </div>
         <div id="host-controls" class="controls" hidden>
@@ -646,6 +687,10 @@
         <p id="host-status" class="feedback" role="status"></p>
         <p id="round-phase" class="feedback" role="status"></p>
         <p id="round-status" class="feedback" role="status"></p>
+        <div id="code-warning" hidden>
+          <p class="feedback" role="status">You're the only one here. Check the code is right.</p>
+          <button id="back-to-start" type="button">Back to start</button>
+        </div>
       </div>
       <section class="meadow" aria-labelledby="participants-title">
         <div class="meadow-heading">
@@ -844,6 +889,12 @@
       </div>
     </li>
   </template>
+  <template id="breed-picker">
+    <details class="breed-picker">
+      <summary>Cow breed: <span>Choose a cow</span></summary>
+      <div class="breed-options"></div>
+    </details>
+  </template>
   <script>
     const backend = "wss://planning-poker-backend-ymq7.onrender.com/ws";
     const deck = ["1", "2", "3", "5", "8", "13", "21", "?"];
@@ -852,13 +903,15 @@
     const fieldNames = cowWords.flatMap((cowWord) => planningWords.map((word) => `${cowWord} ${word}`));
     const roomPattern = /^[a-z0-9]{4,32}(?:-[a-z0-9]{4,32})*$/;
     const requestedRoom = new URLSearchParams(location.search).get("room");
-    const invitedRoom = requestedRoom && requestedRoom.length <= 128 && roomPattern.test(requestedRoom)
-      ? requestedRoom : null;
+    const invitedRoom = validRoomId(requestedRoom) ? requestedRoom : null;
     const joinFailed = "Couldn't join. This field may be full or the connection is unavailable. Try again.";
 
     const entry = document.getElementById("entry");
-    const nameInput = document.getElementById("display-name");
-    const startButton = document.getElementById("start");
+    const entryTitle = document.title;
+    const createForm = document.getElementById("entry-form");
+    const joinForm = document.getElementById("join-form");
+    const joinCode = document.getElementById("join-code");
+    const codeWarning = document.getElementById("code-warning");
     const namePicker = document.getElementById("field-name-picker");
     const namePreview = document.getElementById("field-name-preview");
     const shuffleButton = document.getElementById("shuffle-name");
@@ -868,6 +921,7 @@
     const fieldName = document.getElementById("field-name");
     const share = document.getElementById("share");
     const shareLink = document.getElementById("share-link");
+    const shareCode = document.getElementById("share-code");
     const copyStatus = document.getElementById("copy-status");
     const cardDock = document.getElementById("card-dock");
     const voteDeck = document.getElementById("vote-deck");
@@ -895,7 +949,8 @@
 
     let fieldNameIndex = -1;
     let roomId;
-    let displayName;
+    let wireName;
+    let joinedByCode;
     let socket;
     let userId;
     let snapshot;
@@ -916,14 +971,65 @@
 
     if (invitedRoom) {
       document.getElementById("headline").textContent = "Join a field";
-      document.getElementById("entry-intro").textContent = "Enter your name to join your team's estimation field.";
-      startButton.textContent = "Join field";
+      document.getElementById("entry-intro").textContent = "Enter your name and choose a cow to join your team's estimation field.";
+      document.getElementById("create-title").hidden = true;
+      document.getElementById("start").textContent = "Join field";
+      createForm.setAttribute("aria-labelledby", "headline");
     } else {
       shuffleFieldName();
       namePicker.hidden = false;
+      joinForm.hidden = false;
       if (requestedRoom !== null) {
-        entryStatus.textContent = "This field link is invalid. Ask for a new link or create a field below.";
+        entryStatus.textContent = "This field link is invalid. Enter a join code or create a new field.";
       }
+    }
+
+    function validRoomId(id) {
+      return id !== null && id.length <= 128 && roomPattern.test(id);
+    }
+
+    function tidyJoinCode(value) {
+      const code = value.trim();
+      const room = /^https?:\/\//i.test(code)
+        ? (URL.canParse(code) ? new URL(code).searchParams.get("room") ?? "" : "")
+        : code;
+      return room.trim().toLowerCase().replace(/\s*-\s*/g, "-").replace(/\s+/g, "-");
+    }
+
+    function addBreedPicker(form, submit, status) {
+      const picker = document.getElementById("breed-picker").content.firstElementChild.cloneNode(true);
+      const summary = picker.querySelector("summary");
+      const selectedLabel = summary.querySelector("span");
+      const options = picker.querySelector(".breed-options");
+      const art = cowTemplate.content.querySelector(".cow-art");
+      let selectedBreed;
+      summary.setAttribute("aria-describedby", status.id);
+      for (const breed of breeds) {
+        const option = document.createElement("button");
+        const label = breed[0].toUpperCase() + breed.slice(1);
+        option.type = "button";
+        option.dataset.breed = breed;
+        option.setAttribute("aria-pressed", "false");
+        option.append(art.cloneNode(true), label);
+        option.addEventListener("click", () => {
+          options.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+          option.setAttribute("aria-pressed", "true");
+          selectedBreed = breed;
+          selectedLabel.textContent = label;
+          summary.removeAttribute("aria-invalid");
+          picker.open = false;
+          summary.focus();
+        });
+        options.append(option);
+      }
+      picker.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && picker.open) {
+          picker.open = false;
+          summary.focus();
+        }
+      });
+      form.insertBefore(picker, submit);
+      return { summary, get breed() { return selectedBreed; } };
     }
 
     function shuffleFieldName() {
@@ -1091,6 +1197,13 @@
       return Object.hasOwn(state.votes, id) ? state.votes[id] : null;
     }
 
+    function parseCowName(name) {
+      const separator = name.indexOf("^");
+      return separator === -1
+        ? { label: name, breed: "" }
+        : { label: name.slice(0, separator), breed: name.slice(separator + 1) };
+    }
+
     function renderCows(state) {
       const present = new Set(state.users.map(({ id }) => id));
       for (const [id, cow] of cows) {
@@ -1104,20 +1217,21 @@
       }
 
       for (const { id, name, hasVoted } of state.users) {
+        const { label, breed } = parseCowName(name);
         let cow = cows.get(id);
         if (!cow) {
           cow = cowTemplate.content.firstElementChild.cloneNode(true);
           const mooButton = cow.querySelector(".cow-figure");
           mooButton.disabled = !soundEnabled;
           mooButton.addEventListener("click", () => playMoo(cow));
-          cow.dataset.breed = breeds[Math.floor(Math.random() * breeds.length)];
+          cow.dataset.breed = breeds.includes(breed) ? breed : breeds[Math.floor(Math.random() * breeds.length)];
           cows.set(id, cow);
           const gap = participants.querySelector(".pasture-gap");
           if (gap) gap.replaceWith(cow);
           else participants.append(cow);
         }
-        cow.querySelector(".cow-figure").setAttribute("aria-label", `Moo: ${name}`);
-        cow.querySelector(".cow-name").textContent = name;
+        cow.querySelector(".cow-figure").setAttribute("aria-label", `Moo: ${label}`);
+        cow.querySelector(".cow-name").textContent = label;
         const revealedVote = state.revealed ? voteFor(state, id) : null;
         const tag = cow.querySelector(".cow-tag");
         tag.hidden = state.revealed ? revealedVote === null : !hasVoted;
@@ -1188,6 +1302,7 @@
       const wasVoting = cardDock.contains(activeControl);
       share.hidden = !isHost;
       hostControls.hidden = !isHost;
+      codeWarning.hidden = !joinedByCode || !isHost || next.users.length !== 1;
       revealButton.disabled = next.revealed;
       resetButton.disabled = !next.revealed && !next.users.some((participant) => participant.hasVoted);
       cardDock.hidden = next.revealed;
@@ -1199,7 +1314,7 @@
       renderCows(next);
       renderEstimate(next);
       if (hostChanged) {
-        hostStatus.textContent = isHost ? "You are now the host" : `${host.name} is now the host`;
+        hostStatus.textContent = isHost ? "You are now the host" : `${parseCowName(host.name).label} is now the host`;
       }
       if (next.revealed) {
         if (wasVoting) resultLink.focus();
@@ -1207,14 +1322,12 @@
       }
     }
 
-    function connect(rejoining = false) {
-      const button = rejoining ? rejoinButton : startButton;
-      const status = rejoining ? rejoinStatus : entryStatus;
+    function connect(button = rejoinButton, status = rejoinStatus) {
+      const rejoining = button === rejoinButton;
+      const controls = rejoining ? [button] : entry.querySelectorAll("form :is(input, button)");
       const url = new URL(backend);
-      url.search = new URLSearchParams({ room: roomId, name: displayName, deck: "fibonacci" });
-      button.disabled = true;
-      if (!rejoining) shuffleButton.disabled = true;
-      nameInput.readOnly = true;
+      url.search = new URLSearchParams({ room: roomId, name: wireName, deck: "fibonacci" });
+      for (const control of controls) control.disabled = true;
       status.textContent = rejoining ? "Rejoining field..." : "Connecting...";
       userId = null;
       snapshot = null;
@@ -1229,15 +1342,13 @@
       let joined = false;
 
       function finishAttempt() {
-        button.disabled = false;
-        if (!rejoining) shuffleButton.disabled = false;
-        nameInput.readOnly = false;
+        for (const control of controls) control.disabled = false;
       }
 
       function connectionFailed() {
         stopAudio();
         finishAttempt();
-        status.textContent = rejoining || invitedRoom
+        status.textContent = rejoining || invitedRoom || joinedByCode
           ? joinFailed : "Couldn't create a field. Check your connection and try again.";
         button.focus();
       }
@@ -1253,6 +1364,7 @@
       socket = connection;
 
       connection.addEventListener("message", (event) => {
+        if (socket !== connection) return;
         let message;
         const feedback = joined ? roundStatus : status;
         try {
@@ -1289,6 +1401,7 @@
             link.hash = "";
             link.searchParams.set("room", roomId);
             shareLink.value = link.href;
+            shareCode.value = roomId;
             const name = nameFromRoomId(roomId);
             fieldName.textContent = name ?? "";
             fence.hidden = !name;
@@ -1305,6 +1418,7 @@
       });
 
       connection.addEventListener("close", () => {
+        if (socket !== connection) return;
         socket = null;
         if (joined) {
           stopAudio();
@@ -1328,34 +1442,78 @@
     }
 
     shuffleButton.addEventListener("click", shuffleFieldName);
-    document.getElementById("entry-form").addEventListener("submit", (event) => {
-      event.preventDefault();
-      if (startButton.disabled) return;
-      const name = nameInput.value.trim();
-      if (name.length < 1 || name.length > 32) {
-        nameInput.setAttribute("aria-invalid", "true");
-        entryStatus.textContent = "Please enter a name between 1 and 32 characters.";
-        nameInput.focus();
-        return;
-      }
-      nameInput.removeAttribute("aria-invalid");
-      displayName = name;
-      roomId = invitedRoom ?? createRoomId(fieldNames[fieldNameIndex]);
-      connect();
-    });
+    for (const form of [createForm, joinForm]) {
+      const byCode = form === joinForm;
+      const nameInput = form.elements.namedItem("name");
+      const submit = form.querySelector('button[type="submit"]');
+      const status = form.querySelector('[role="status"]');
+      const picker = addBreedPicker(form, submit, status);
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (submit.disabled || socket) return;
+        const code = byCode ? tidyJoinCode(joinCode.value) : invitedRoom;
+        if (byCode) {
+          if (!validRoomId(code)) {
+            entryError(joinCode, status, "That join code doesn't look right. Check it or paste the full field link.");
+            return;
+          }
+          joinCode.value = code;
+          joinCode.removeAttribute("aria-invalid");
+        }
 
-    document.getElementById("copy-link").addEventListener("click", async () => {
+        const name = nameInput.value.trim();
+        if (!name || [...name].length > 20 || name.includes("^")) {
+          entryError(nameInput, status, "Please enter a name between 1 and 20 characters without ^.");
+          return;
+        }
+        nameInput.removeAttribute("aria-invalid");
+        if (!picker.breed) {
+          entryError(picker.summary, status, "Please choose a cow breed.");
+          return;
+        }
+
+        const encodedName = `${name}^${picker.breed}`;
+        if (encodedName.length > 32) {
+          entryError(nameInput, status, "That name is too long to use with this cow breed. Try a shorter name.");
+          return;
+        }
+        wireName = encodedName;
+        joinedByCode = byCode;
+        roomId = code ?? createRoomId(fieldNames[fieldNameIndex]);
+        connect(submit, status);
+      });
+    }
+
+    function entryError(field, status, message) {
+      field.setAttribute("aria-invalid", "true");
+      status.textContent = message;
+      field.focus();
+    }
+
+    async function copyShareValue(input, kind) {
       if (navigator.clipboard) {
         try {
-          await navigator.clipboard.writeText(shareLink.value);
-          copyStatus.textContent = "Link copied.";
+          await navigator.clipboard.writeText(input.value);
+          copyStatus.textContent = `${kind} copied.`;
           return;
         } catch (error) {
           if (!(error instanceof DOMException)) throw error;
         }
       }
-      shareLink.select();
-      copyStatus.textContent = "Couldn't copy automatically. Copy the selected link.";
+      input.select();
+      copyStatus.textContent = `Couldn't copy automatically. Copy the selected ${kind.toLowerCase()}.`;
+    }
+
+    document.getElementById("copy-link").addEventListener("click", () => copyShareValue(shareLink, "Link"));
+    document.getElementById("copy-code").addEventListener("click", () => copyShareValue(shareCode, "Code"));
+    document.getElementById("back-to-start").addEventListener("click", () => {
+      const connection = socket;
+      socket = null;
+      connection?.close();
+      stopAudio();
+      document.title = entryTitle;
+      showView(entry);
+      joinCode.focus();
     });
 
     revealButton.addEventListener("click", () => send({ type: "reveal" }));
@@ -1373,7 +1531,7 @@
         roundStatus.textContent = "The sound setting couldn't be saved for your next visit.";
       }
     });
-    rejoinButton.addEventListener("click", () => connect(true));
+    rejoinButton.addEventListener("click", () => connect());
     window.addEventListener("pagehide", () => {
       stopAudio();
       socket?.close();
