@@ -47,8 +47,8 @@ Repository **Settings > Pages > Build and deployment > Source** must be set to *
 - Build the entire application as a single HTML file containing all HTML, CSS, and JavaScript.
 - Do not use frameworks (such as React), build systems, bundlers, or preprocessors — use plain HTML, CSS, and vanilla JavaScript only.
 
-### Implementing a Jira ticket
+### Implementing a GitHub issue
 
-Ask Copilot to **implement Jira ticket `PROJ-123`** to use the [implement-jira-ticket skill](.agents/skills/implement-jira-ticket/SKILL.md). It requires authorised Jira read access through TWG or an available Jira tool, plus GitHub CLI authentication to publish the PR.
+Ask Copilot to **implement GitHub issue `#123`** to use the [implement-github-issue skill](.agents/skills/implement-github-issue/SKILL.md). It requires an authenticated GitHub CLI with access to the issue and the PR repository.
 
-The skill reads the ticket and proposes an implementation and verification plan, then waits for explicit approval before making changes. Each ticket gets a separate branch such as `feature/PROJ-123-add-private-voting`. It verifies every acceptance criterion, flags inappropriate criteria for a user decision, and creates a PR for human approval once verification is complete. Exclusions require explicit approval and remain visible in the final report and PR; the skill does not merge the PR or update Jira automatically.
+The skill reads the issue, its parent issues, and relevant links and attachments before proposing an implementation and verification plan. It waits for explicit approval before making changes. Each issue gets a separate branch such as `feature/123-add-private-voting`. It verifies every acceptance criterion, flags inappropriate criteria for a user decision, and creates a PR for human approval once verification is complete. Approved exclusions remain visible in the final report and PR.
