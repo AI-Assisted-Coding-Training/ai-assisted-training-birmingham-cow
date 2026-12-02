@@ -579,6 +579,7 @@
           <button id="reveal" type="button">Reveal</button>
           <button id="reset" type="button">Reset</button>
         </div>
+        <p id="host-status" class="feedback" role="status"></p>
         <p id="round-phase" class="feedback" role="status"></p>
         <p id="round-status" class="feedback" role="status"></p>
       </div>
@@ -805,6 +806,7 @@
     const breeds = ["highland", "jersey", "guernsey", "friesian"];
     const cows = new Map();
     const hostControls = document.getElementById("host-controls");
+    const hostStatus = document.getElementById("host-status");
     const revealButton = document.getElementById("reveal");
     const resetButton = document.getElementById("reset");
     const roundStatus = document.getElementById("round-status");
@@ -1081,7 +1083,8 @@
         if (estimateValue.textContent !== agreed) estimateValue.textContent = agreed;
     }
 
-    function renderState(next, me) {
+    function renderState(next, me, host) {
+      const hostChanged = snapshot !== null && snapshot.hostId !== next.hostId;
       const hadVote = snapshot?.users.some((participant) => participant.id === userId && participant.hasVoted);
       if (next.revealed) {
         selectedVote = voteFor(next, userId);
@@ -1105,6 +1108,9 @@
 
       renderCows(next);
       renderEstimate(next);
+      if (hostChanged) {
+        hostStatus.textContent = isHost ? "You are now the host" : `${host.name} is now the host`;
+      }
       if (next.revealed) {
         if (wasVoting) resultLink.focus();
         else if (isHost && activeControl === revealButton) resetButton.focus();
@@ -1125,6 +1131,7 @@
       selectedVote = null;
       cows.clear();
       participants.replaceChildren();
+      hostStatus.textContent = "";
       roundStatus.textContent = "";
       copyStatus.textContent = "";
       // Use the join gesture to unlock audio for a saved opt-in before the asynchronous socket response.
@@ -1175,7 +1182,14 @@
             feedback.textContent = "The server hasn't confirmed your place in the field.";
             return;
           }
-          renderState(message, me);
+          const host = message.users.find((participant) => participant.id === message.hostId);
+          if (!host) {
+            const warning = "The server hasn't confirmed who is hosting the field.";
+            if (joined) console.warn(warning);
+            else feedback.textContent = warning;
+            return;
+          }
+          renderState(message, me, host);
           if (!joined) {
             joined = true;
             finishAttempt();
