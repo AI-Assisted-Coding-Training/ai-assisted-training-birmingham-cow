@@ -449,6 +449,8 @@ for (const { role, width } of [{ role: "host", width: 1280 }, { role: "participa
     await expect(dock).toBeHidden();
     expect(await fieldBottom()).toBe(height);
     await page.keyboard.press("Tab");
+    await expect(meadow.getByRole("button", { name: "Sound off", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(scroller).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(dock.locator(":focus")).toHaveCount(0);
@@ -462,6 +464,254 @@ for (const { role, width } of [{ role: "host", width: 1280 }, { role: "participa
     await expect(cardButtons(page)).toHaveCount(0);
   });
 }
+
+async function mockSoundField(page, userId, messages = []) {
+  const users = ["Alex", "Blair"].map((name) => ({ id: name, name, hasVoted: false }));
+  let connection;
+  await page.routeWebSocket(backend, (route) => {
+    connection = route;
+    route.onMessage((message) => messages.push(message));
+    route.send(JSON.stringify({ type: "welcome", userId }));
+    route.send(JSON.stringify({ type: "state", hostId: "Alex", revealed: false, votes: null, users }));
+  });
+  return () => connection.close({ code: 1001, reason: "server_shutdown" });
+}
+
+async function trackFieldAudio(page) {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const calls = window.fieldAudio = { contexts: 0, closed: 0, starts: [], stops: [], gains: [] };
+    let context;
+    Object.defineProperty(calls, "state", { enumerable: true, get: () => context?.state });
+    window.setFieldAudioSuspended = async (suspended) => {
+      const stateChanged = new Promise((resolve) => context.addEventListener("statechange", resolve, { once: true }));
+      await (suspended ? context.suspend() : context.resume());
+      await stateChanged;
+    };
+    window.AudioContext = class extends window.AudioContext {
+      constructor() {
+        super();
+        context = this;
+        calls.contexts++;
+      }
+
+      close() {
+        calls.closed++;
+        return super.close();
+      }
+
+      createOscillator() {
+        const voice = super.createOscillator();
+        const start = voice.start.bind(voice);
+        const stop = voice.stop.bind(voice);
+        voice.start = (time) => { calls.starts.push(time); start(time); };
+        voice.stop = (time) => { calls.stops.push(time ?? null); stop(time); };
+        return voice;
+      }
+
+      createGain() {
+        const node = super.createGain();
+        const ramp = node.gain.linearRampToValueAtTime.bind(node.gain);
+        node.gain.linearRampToValueAtTime = (value, time) => {
+          calls.gains.push(value);
+          return ramp(value, time);
+        };
+        return node;
+      }
+    };
+  });
+  return () => page.evaluate(() => window.fieldAudio);
+}
+
+test("keeps background sound local, schedules it at varying intervals and stops it immediately", async ({ page, browser }) => {
+  const guest = await browser.newPage({ viewport: { width: 375, height: 667 } });
+  try {
+    const messages = [];
+    const hostAudio = await trackFieldAudio(page);
+    const guestAudio = await trackFieldAudio(guest);
+    const disconnect = await mockSoundField(page, "Alex", messages);
+    await mockSoundField(guest, "Blair", messages);
+    const url = `${site}?room=sound-test`;
+    await Promise.all([
+      enterField(page, url, "Alex", "Join field"),
+      enterField(guest, url, "Blair", "Join field")
+    ]);
+
+    for (const client of [page, guest]) {
+      const field = client.getByRole("region", { name: "Participants" });
+      const button = field.getByRole("button", { name: "Sound off", exact: true });
+      await expect(button).toBeInViewport();
+      await expect(button.locator(".sound-muted")).toBeVisible();
+      const [area, control] = await Promise.all([field.boundingBox(), button.boundingBox()]);
+      expect(area.x + area.width - (control.x + control.width)).toBeLessThan(30);
+      expect(control.y - area.y).toBeLessThan(50);
+    }
+
+    await page.clock.fastForward(21_000);
+    expect(await hostAudio()).toMatchObject({ contexts: 0, starts: [] });
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 100)));
+    await page.evaluate(() => {
+      const draws = [0, 0, 0.9999, 0.9999, 0.5];
+      Math.random = () => draws.shift() ?? 0;
+    });
+    const off = page.getByRole("button", { name: "Sound off", exact: true });
+    const on = page.getByRole("button", { name: "Sound on", exact: true });
+    await off.focus();
+    await page.keyboard.press("Space");
+    await expect(on).toBeFocused();
+    await expect(on.locator(".sound-waves")).toBeVisible();
+    await expect.poll(async () => (await hostAudio()).state).toBe("running");
+
+    const field = page.getByRole("region", { name: "Participants" });
+    await page.clock.runFor(9_999);
+    expect((await hostAudio()).starts).toHaveLength(0);
+    await page.clock.runFor(1);
+    expect((await hostAudio()).starts).toHaveLength(1);
+    await expect(field.locator(".cow-mouth-open:visible")).toHaveCount(1);
+    await expect(field.getByRole("button", { name: "Moo: Alex" }).locator(".cow-mouth-open")).toBeVisible();
+    await expect(guest.locator(".cow-mouth-open:visible")).toHaveCount(0);
+    await page.clock.runFor(19_998);
+    expect((await hostAudio()).starts).toHaveLength(1);
+    await page.clock.runFor(1);
+    const playing = await hostAudio();
+    expect(playing.starts).toHaveLength(2);
+    expect(playing.gains.slice(0, 3)).toEqual(playing.gains.slice(3));
+    expect(Math.max(...playing.gains)).toBeGreaterThan(0);
+    expect(Math.max(...playing.gains)).toBeLessThan(0.09);
+    await expect(field.getByRole("button", { name: "Moo: Blair" }).locator(".cow-mouth-open")).toBeVisible();
+
+    await on.click();
+    await expect(off).toBeVisible();
+    await expect(field.locator(".cow-mouth-open:visible")).toHaveCount(0);
+    expect(await hostAudio()).toMatchObject({ closed: 1, stops: [...playing.stops, null] });
+    await page.clock.fastForward(21_000);
+    expect((await hostAudio()).starts).toHaveLength(2);
+    await expect(guest.getByRole("button", { name: "Sound off", exact: true })).toBeVisible();
+    await guest.clock.fastForward(21_000);
+    expect(await guestAudio()).toMatchObject({ contexts: 0, starts: [] });
+    expect(messages).toEqual([]);
+
+    await off.click();
+    await expect(on).toBeVisible();
+    await expect.poll(async () => (await hostAudio()).state).toBe("running");
+    const alex = field.getByRole("button", { name: "Moo: Alex" });
+    await alex.click();
+    const departing = await hostAudio();
+    expect(departing.starts).toHaveLength(3);
+    await disconnect();
+    await expect(page.getByRole("heading", { name: "Connection lost" })).toBeVisible();
+    await expect(page.locator(".cow-tile.is-mooing")).toHaveCount(0);
+    await page.clock.fastForward(21_000);
+    expect(await hostAudio()).toMatchObject({ closed: 2, starts: departing.starts, stops: [...departing.stops, null] });
+  } finally {
+    await guest.close();
+  }
+});
+
+test("moos from the clicked or keyboard-selected cow only when the field is unmuted", async ({ page }) => {
+  const readAudio = await trackFieldAudio(page);
+  await mockSoundField(page, "Alex");
+  await enterField(page, `${site}?room=sound-test`, "Alex", "Join field");
+  const alex = page.getByRole("button", { name: "Moo: Alex" });
+  const blair = page.getByRole("button", { name: "Moo: Blair" });
+  const mouth = (cow) => cow.locator(".cow-mouth-open");
+  await expect(alex).toBeDisabled();
+  await alex.click({ force: true });
+  expect(await readAudio()).toMatchObject({ contexts: 0, starts: [] });
+  await expect(mouth(alex)).toBeHidden();
+
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 100)));
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.getByRole("button", { name: "Sound off" }).click();
+  await expect.poll(async () => (await readAudio()).state).toBe("running");
+  await page.clock.runFor(5_000);
+  await alex.click();
+  await expect(mouth(alex)).toBeVisible();
+  await blair.focus();
+  await page.keyboard.press("Enter");
+  await expect(mouth(alex)).toBeHidden();
+  await expect(mouth(blair)).toBeVisible();
+  const playing = await readAudio();
+  expect(playing.starts).toHaveLength(2);
+  expect(playing.stops).toEqual([expect.any(Number), null, expect.any(Number)]);
+  await expect(mouth(blair)).toBeHidden();
+
+  await page.clock.runFor(9_999);
+  expect((await readAudio()).starts).toHaveLength(2);
+  await page.clock.runFor(1);
+  const background = await readAudio();
+  expect(background.starts).toHaveLength(3);
+  expect(background.gains).toEqual([...playing.gains, ...playing.gains.slice(0, 3)]);
+});
+
+test("restores both saved sound settings and cancels pending audio on mute or page exit", async ({ page }) => {
+  const readAudio = await trackFieldAudio(page);
+  await mockSoundField(page, "Alex");
+  const joinSoundField = () => enterField(page, `${site}?room=sound-test`, "Alex", "Join field");
+  const off = page.getByRole("button", { name: "Sound off", exact: true });
+  const on = page.getByRole("button", { name: "Sound on", exact: true });
+
+  await joinSoundField();
+  await off.click();
+  await expect(on).toBeVisible();
+  await expect.poll(async () => (await readAudio()).state).toBe("running");
+  const alex = page.getByRole("button", { name: "Moo: Alex" });
+  await alex.click();
+  const mouth = alex.locator(".cow-mouth-open");
+  await expect(mouth).toBeVisible();
+  const departure = await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide"));
+    return { audio: window.fieldAudio, mooing: Boolean(document.querySelector(".cow-tile.is-mooing")) };
+  });
+  expect(departure.mooing).toBe(false);
+  expect(departure.audio).toMatchObject({
+    contexts: 1, closed: 1, starts: [expect.any(Number)], stops: [expect.any(Number), null]
+  });
+  await expect(page.getByRole("heading", { name: "Connection lost" })).toBeVisible();
+  await page.clock.fastForward(21_000);
+  expect((await readAudio()).starts).toEqual(departure.audio.starts);
+
+  await joinSoundField();
+  await expect(on).toBeVisible();
+  await expect.poll(async () => (await readAudio()).state).toBe("running");
+  await page.clock.fastForward(21_000);
+  expect((await readAudio()).starts).toHaveLength(1);
+
+  await on.click();
+  await off.click();
+  await on.click();
+  await page.clock.fastForward(21_000);
+  expect(await readAudio()).toMatchObject({ contexts: 2, closed: 2, starts: [expect.any(Number)] });
+
+  await joinSoundField();
+  await expect(off).toBeVisible();
+  await page.clock.fastForward(21_000);
+  expect(await readAudio()).toMatchObject({ contexts: 0, starts: [] });
+});
+
+test("closes the cow's mouth when interrupted and reschedules moos when browser audio resumes", async ({ page }) => {
+  const readAudio = await trackFieldAudio(page);
+  await mockSoundField(page, "Alex");
+  await enterField(page, `${site}?room=sound-test`, "Alex", "Join field");
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 100)));
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.getByRole("button", { name: "Sound off" }).click();
+  await expect.poll(async () => (await readAudio()).state).toBe("running");
+  const cow = page.getByRole("button", { name: "Moo: Alex" });
+  await cow.click();
+  await expect(cow.locator(".cow-mouth-open")).toBeVisible();
+  await page.evaluate(() => window.setFieldAudioSuspended(true));
+  await expect(cow.locator(".cow-mouth-open")).toBeHidden();
+  expect((await readAudio()).stops).toEqual([expect.any(Number), null]);
+  await page.clock.runFor(10_000);
+  expect((await readAudio()).starts).toHaveLength(1);
+
+  await page.evaluate(() => window.setFieldAudioSuspended(false));
+  await page.clock.runFor(9_999);
+  expect((await readAudio()).starts).toHaveLength(1);
+  await page.clock.runFor(1);
+  expect((await readAudio()).starts).toHaveLength(2);
+});
 
 const breedUsers = ["Alex", "Blair", "Casey", "Drew", "Ellis"].map((name, index) => ({
   id: `participant-${index}`, name, hasVoted: false
