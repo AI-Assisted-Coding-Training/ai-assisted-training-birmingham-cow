@@ -213,6 +213,92 @@ test("fits 50 cows at desktop and phone widths without moving survivors during r
   await expect.poll(() => tail.evaluate((element) => element.getAnimations().length)).toBe(0);
 });
 
+const breedUsers = ["Alex", "Blair", "Casey", "Drew", "Ellis"].map((name, index) => ({
+  id: `participant-${index}`, name, hasVoted: false
+}));
+
+async function openBreedField(page, draws) {
+  await page.addInitScript((values) => {
+    const random = Math.random;
+    Math.random = () => values.shift() ?? random();
+  }, draws);
+  let socket;
+  const update = (users, votes = null) => socket.send(JSON.stringify({
+    type: "state", hostId: breedUsers[0].id, revealed: votes !== null, votes, users
+  }));
+  await page.routeWebSocket(backend, (route) => {
+    socket = route;
+    socket.send(JSON.stringify({ type: "welcome", userId: breedUsers[0].id }));
+    update(breedUsers);
+  });
+  await enterField(page, `${site}?room=breed-test`, breedUsers[0].name, "Join field");
+  return update;
+}
+
+function visibleBreeds(page) {
+  return roster(page).evaluateAll((tiles) => tiles.map((tile) => tile.dataset.breed));
+}
+
+test("draws breeds independently per screen and allows repeat breeds without showing breed names", async ({ browser }) => {
+  const choices = [
+    [0, "highland"], [0.25, "jersey"], [0.5, "guernsey"], [0.999, "friesian"]
+  ];
+  for (const [index, first] of choices.entries()) {
+    const order = [...choices.slice(index), ...choices.slice(0, index), first];
+    const page = await browser.newPage({ reducedMotion: "no-preference" });
+    try {
+      await openBreedField(page, order.map(([draw]) => draw));
+      const cows = roster(page);
+      await expect(cows).toHaveCount(breedUsers.length);
+      expect(await visibleBreeds(page)).toEqual(order.map(([, breed]) => breed));
+      await expect(cows.locator(".cow-name")).toHaveText(breedUsers.map(({ name }) => name));
+      const field = page.getByRole("region", { name: "Participants" });
+      const breedName = /highland|jersey|guernsey|friesian/i;
+      await expect(field).not.toContainText(breedName);
+      expect(await field.ariaSnapshot()).not.toMatch(breedName);
+      const self = cows.first();
+      await expect(self).toHaveClass(/is-self/);
+      await expect(self.locator(".cow-you")).toBeVisible();
+      await expect(self.locator(".cow-host")).toBeVisible();
+      const tail = self.locator(".cow-tail");
+      await expect.poll(() => tail.evaluate((element) => element.getAnimations()[0]?.playState)).toBe("running");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await expect.poll(() => tail.evaluate((element) => element.getAnimations().length)).toBe(0);
+    } finally {
+      await page.close();
+    }
+  }
+});
+
+test("keeps a cow's breed through round updates and draws again after departure", async ({ page }) => {
+  const update = await openBreedField(page, [0.1, 0.3, 0.6, 0.9, 0.3, 0.9]);
+  const initial = ["highland", "jersey", "guernsey", "friesian", "jersey"];
+  await expect(roster(page)).toHaveCount(5);
+  expect(await visibleBreeds(page)).toEqual(initial);
+
+  const voted = breedUsers.map((user, index) => ({ ...user, hasVoted: index === 1 }));
+  update(voted);
+  await expect(statuses(page)).toHaveText(["Waiting", "Voted", "Waiting", "Waiting", "Waiting"]);
+  expect(await visibleBreeds(page)).toEqual(initial);
+
+  update(voted, { [breedUsers[1].id]: "5" });
+  await expect(statuses(page)).toHaveText(["No vote", "5", "No vote", "No vote", "No vote"]);
+  expect(await visibleBreeds(page)).toEqual(initial);
+
+  update(breedUsers);
+  await expect(statuses(page)).toHaveText(Array(5).fill("Waiting"));
+  expect(await visibleBreeds(page)).toEqual(initial);
+
+  const remaining = breedUsers.filter((_, index) => index !== 1);
+  update(remaining);
+  await expect(roster(page).locator(".cow-name")).toHaveText(remaining.map(({ name }) => name));
+  expect(await visibleBreeds(page)).toEqual(["highland", "guernsey", "friesian", "jersey"]);
+
+  update(breedUsers);
+  await expect(roster(page).locator(".cow-name")).toHaveText(breedUsers.map(({ name }) => name));
+  expect(await visibleBreeds(page)).toEqual(["highland", "friesian", "guernsey", "friesian", "jersey"]);
+});
+
 test("validates the trimmed name before opening a socket", async ({ page }) => {
   const connections = [];
   await page.routeWebSocket(backend, (route) => {
