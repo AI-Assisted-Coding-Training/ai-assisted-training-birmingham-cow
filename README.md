@@ -24,7 +24,7 @@ Preflight check: Copilot Chat must reply to `Hello`.
 
 To preview the app, run `python3 -m http.server 8000 --bind 127.0.0.1` from the repository root and open <http://localhost:8000/>. The app needs no installation, external assets, or build step. Use localhost or the HTTPS deployment so the browser can copy the field link to the clipboard.
 
-Enter your name to create a field, then use **Copy link** to invite your team. Participants enter their names, choose a Fibonacci card, and see who has voted without seeing their votes. The host can **Reveal** the votes and **Reset** for another round. If you lose your connection, **Rejoin** returns you to the field as a new participant without your previous vote.
+Enter your name to create a field, then use **Copy link** to invite your team. Each participant appears as a named cow in the field. Look for **You** on your own cow and **Host** on the person running the round. Choose a Fibonacci card to vote; the field shows who has voted without showing their votes. The host can **Reveal** the votes and **Reset** for another round. If you lose your connection, **Rejoin** returns you to the field as a new participant without your previous vote.
 
 ## Testing
 
@@ -36,7 +36,7 @@ npx playwright install chromium
 npm test
 ```
 
-The tests serve the app locally and use the live backend for gameplay. They use isolated browser sessions and randomly generated fields, with controlled connection failures for rejection and shutdown checks. For a manual check, open the local preview in one browser, join its copied link from two other browser windows, then vote, change a vote, reveal, and reset. Verify that only the host has the round controls and that no vote values appear in the participant list until reveal.
+The tests serve the app locally and use the live backend for gameplay. They use isolated browser sessions and randomly generated fields, with controlled snapshots for layout checks and controlled connection failures for rejection and shutdown checks. For a manual check, open the local preview in one browser and join its copied link from two other browser windows. Check the cow names and badges at desktop and phone widths, then vote, change a vote, reveal, and reset. Verify that only the host has the round controls and that no vote values appear under the cows until reveal. Enable reduced motion to check that the tails stop swishing.
 
 ## Project structure
 
