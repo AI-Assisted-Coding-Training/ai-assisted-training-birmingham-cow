@@ -69,7 +69,7 @@
       line-height: 1.75;
     }
 
-    form, .round { max-width: 40rem; }
+    form, #share, #vote-deck { max-width: 40rem; }
     form { margin-top: 2rem; }
     label { display: block; font-weight: 700; }
 
@@ -133,19 +133,76 @@
       border-color: #eab17b;
     }
 
-    .roster { margin: 0.75rem 0; padding: 0; list-style: none; }
+    :root:has(.round:not([hidden])) { scrollbar-gutter: stable; }
 
-    .roster li {
-      display: flex;
-      justify-content: space-between;
+    .pasture {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
+      grid-auto-rows: 12.5rem;
       gap: 1rem;
-      padding: 0.6rem 0;
-      border-bottom: 1px solid #69735a;
+      margin: 0.75rem 0;
+      padding: 1rem;
+      list-style: none;
+      border: 1px solid #aeb77e;
+      border-radius: 1.5rem;
+      background:
+        radial-gradient(ellipse at 12% 25%, #f5cb70 0 2px, transparent 3px) 0 0 / 4.5rem 5rem,
+        radial-gradient(ellipse at 75% 65%, #eeb1b0 0 2px, transparent 3px) 0 0 / 6rem 7rem,
+        repeating-linear-gradient(165deg, #6e9152 0 6rem, #7d9e59 6rem 12rem);
     }
 
-    .roster span {
+    .cow-tile {
+      align-self: stretch;
+      display: grid;
+      grid-template-rows: 4.25rem minmax(0, auto) minmax(0, auto) 1.25rem;
+      align-content: start;
+      justify-items: center;
+      gap: 0.25rem;
+      margin: 0.25rem 0.1rem 0.65rem;
+      padding: 0.35rem;
+      border: 2px solid transparent;
+      border-radius: 1rem;
+      background: #e9ebbe;
+      color: #233620;
+      text-align: center;
       overflow-wrap: anywhere;
-      min-width: 0;
+    }
+
+    .cow-tile:nth-child(3n + 2) { transform: translateY(0.35rem); }
+    .cow-tile:nth-child(3n) { transform: translateY(-0.2rem); }
+    .cow-tile.is-self { border-color: #784122; background: #fff3cc; }
+    .pasture-gap { visibility: hidden; }
+
+    .cow-art { display: block; width: min(100%, 6.5rem); height: 100%; }
+    .cow-tail {
+      transform-origin: 27px 43px;
+      animation: tail-swish 3.8s ease-in-out infinite;
+    }
+    .cow-tile:nth-child(even) .cow-tail { animation-delay: -1.6s; }
+    @keyframes tail-swish {
+      0%, 45%, 100% { transform: rotate(0); }
+      60% { transform: rotate(14deg); }
+      75% { transform: rotate(-8deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .cow-tail { animation: none; }
+    }
+
+    .cow-name, .cow-status {
+      max-width: 100%;
+      overflow: auto;
+      font-size: 0.875rem;
+      line-height: 1.2;
+    }
+
+    .cow-badges { display: flex; gap: 0.25rem; }
+    .cow-badge {
+      border-radius: 1rem;
+      padding: 0.15rem 0.4rem;
+      background: #385233;
+      color: #fff7e6;
+      font-size: 0.75rem;
+      font-weight: 700;
     }
 
     .highland-scene {
@@ -274,7 +331,7 @@
       <p id="round-status" class="feedback" role="status"></p>
       <section aria-labelledby="participants-title">
         <h2 id="participants-title">Participants</h2>
-        <ul id="participants" class="roster" role="list"></ul>
+        <ul id="participants" class="pasture" role="list"></ul>
       </section>
     </section>
 
@@ -286,6 +343,34 @@
     </section>
   </main>
   <footer>Udder Consensus &middot; Bringing the herd together, one estimate at a time.</footer>
+  <template id="cow-tile">
+    <li class="cow-tile">
+      <svg class="cow-art" viewBox="0 0 112 76" aria-hidden="true">
+        <ellipse cx="57" cy="68" rx="43" ry="5" fill="#bac98d"/>
+        <g class="cow-tail">
+          <path d="M28 43Q14 44 12 30" fill="none" stroke="#71432c" stroke-width="3" stroke-linecap="round"/>
+          <path d="M12 32Q4 28 9 20Q16 25 12 32" fill="#71432c"/>
+        </g>
+        <path d="M31 53h10v13H31zm31 0h10v13H62z" fill="#71432c"/>
+        <ellipse cx="48" cy="45" rx="27" ry="17" fill="#fff5df" stroke="#71432c" stroke-width="2"/>
+        <path d="M27 37q12-13 22-4q6 8-7 11q-5 3-5 9q-10 3-15-5q0-6 5-11Z" fill="#915b3c"/>
+        <path d="M72 26q-14 3-14-12q5 6 15 6m17 6q14 3 14-12q-5 6-15 6" fill="#ffe1a0" stroke="#71432c" stroke-width="2" stroke-linejoin="round"/>
+        <ellipse cx="65" cy="31" rx="9" ry="5" transform="rotate(22 65 31)" fill="#b77952"/>
+        <ellipse cx="98" cy="31" rx="9" ry="5" transform="rotate(-22 98 31)" fill="#b77952"/>
+        <path d="M63 40q0-18 18-18t18 18v6q0 12-18 12T63 46Z" fill="#fff5df" stroke="#71432c" stroke-width="2"/>
+        <path d="M69 27q9-8 21-3q-3 9-12 10l1-4-7 2Z" fill="#915b3c"/>
+        <path d="M73 40v1m16-1v1" stroke="#452b22" stroke-width="3" stroke-linecap="round"/>
+        <ellipse cx="81" cy="50" rx="16" ry="10" fill="#eaa393" stroke="#71432c" stroke-width="2"/>
+        <path d="M76 49h1m8 0h1m-8 5q3 2 6 0" fill="none" stroke="#71432c" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <strong class="cow-name"></strong>
+      <span class="cow-status"></span>
+      <div class="cow-badges">
+        <span class="cow-badge cow-you" hidden>You</span>
+        <span class="cow-badge cow-host" hidden>Host</span>
+      </div>
+    </li>
+  </template>
   <script>
     const backend = "wss://planning-poker-backend-ymq7.onrender.com/ws";
     const deck = ["1", "2", "3", "5", "8", "13", "21", "?"];
@@ -306,6 +391,8 @@
     const voteDeck = document.getElementById("vote-deck");
     const voteInstructions = document.getElementById("vote-instructions");
     const participants = document.getElementById("participants");
+    const cowTemplate = document.getElementById("cow-tile");
+    const cows = new Map();
     const hostControls = document.getElementById("host-controls");
     const revealButton = document.getElementById("reveal");
     const resetButton = document.getElementById("reset");
@@ -361,6 +448,41 @@
       return Object.hasOwn(state.votes, id) ? state.votes[id] : null;
     }
 
+    function renderCows(state) {
+      const present = new Set(state.users.map(({ id }) => id));
+      for (const [id, cow] of cows) {
+        if (present.has(id)) continue;
+        const gap = document.createElement("li");
+        gap.className = "pasture-gap";
+        gap.setAttribute("aria-hidden", "true");
+        cow.replaceWith(gap);
+        cows.delete(id);
+      }
+
+      for (const { id, name, hasVoted } of state.users) {
+        let cow = cows.get(id);
+        if (!cow) {
+          cow = cowTemplate.content.firstElementChild.cloneNode(true);
+          cows.set(id, cow);
+          const gap = participants.querySelector(".pasture-gap");
+          if (gap) gap.replaceWith(cow);
+          else participants.append(cow);
+        }
+        cow.querySelector(".cow-name").textContent = name;
+        cow.querySelector(".cow-status").textContent = state.revealed
+          ? voteFor(state, id) ?? "No vote"
+          : hasVoted ? "Voted" : "Waiting";
+        cow.classList.toggle("is-self", id === userId);
+        cow.querySelector(".cow-you").hidden = id !== userId;
+        cow.querySelector(".cow-host").hidden = id !== state.hostId;
+      }
+
+      // Only trailing gaps can be removed without moving a surviving cow.
+      while (participants.lastElementChild?.matches(".pasture-gap")) {
+        participants.lastElementChild.remove();
+      }
+    }
+
     function renderState(next, me) {
       const hadVote = snapshot?.users.some((participant) => participant.id === userId && participant.hasVoted);
       if (next.revealed) {
@@ -381,17 +503,7 @@
         : "Choose a card. Your vote is private until reveal.";
       renderSelection();
 
-      participants.replaceChildren(...next.users.map((participant) => {
-        const row = document.createElement("li");
-        const name = document.createElement("span");
-        name.textContent = participant.name + (participant.id === userId ? " (you)" : "");
-        const status = document.createElement("span");
-        status.textContent = next.revealed
-          ? voteFor(next, participant.id) ?? "No vote"
-          : participant.hasVoted ? "Voted" : "Waiting";
-        row.append(name, status);
-        return row;
-      }));
+      renderCows(next);
     }
 
     function connect(rejoining = false) {
@@ -405,6 +517,8 @@
       userId = null;
       snapshot = null;
       selectedVote = null;
+      cows.clear();
+      participants.replaceChildren();
       roundStatus.textContent = "";
       copyStatus.textContent = "";
       let joined = false;

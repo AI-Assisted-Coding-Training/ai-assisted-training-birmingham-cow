@@ -49,7 +49,11 @@ function card(page, value) {
 }
 
 function roster(page) {
-  return page.getByRole("list").getByRole("listitem");
+  return page.getByRole("region", { name: "Participants" }).getByRole("listitem");
+}
+
+function statuses(page) {
+  return roster(page).locator(".cow-status");
 }
 
 async function enterField(page, url, name, action) {
@@ -80,9 +84,15 @@ test("plays a private Fibonacci round in three separate sessions", async ({ page
     const pages = [host, voter, observer];
 
     for (const [index, page] of pages.entries()) {
-      const rosterBefore = ["HostWaiting", "VoterWaiting", "ObserverWaiting"];
-      rosterBefore[index] = rosterBefore[index].replace("Waiting", " (you)Waiting");
-      await expect(roster(page)).toHaveText(rosterBefore);
+      const cows = roster(page);
+      await expect(cows.locator(".cow-name")).toHaveText(["Host", "Voter", "Observer"]);
+      await expect(cows.locator(".cow-art")).toHaveCount(3);
+      await expect(cows.locator(".cow-you:visible")).toHaveCount(1);
+      await expect(cows.nth(index).locator(".cow-you")).toBeVisible();
+      await expect(cows.nth(index)).toHaveClass(/is-self/);
+      await expect(cows.locator(".cow-host:visible")).toHaveCount(1);
+      await expect(cows.first().locator(".cow-host")).toBeVisible();
+      await expect(statuses(page)).toHaveText(["Waiting", "Waiting", "Waiting"]);
       await expect(cardButtons(page)).toHaveText(deck);
       for (const action of ["Reveal", "Reset"]) {
         await expect(page.getByRole("button", { name: action, exact: true })).toHaveCount(index === 0 ? 1 : 0);
@@ -98,14 +108,14 @@ test("plays a private Fibonacci round in three separate sessions", async ({ page
     await expect(card(voter, "?")).toHaveAttribute("aria-pressed", "true");
 
     for (const page of pages) {
-      await expect(roster(page)).toHaveText([/^Host(?: \(you\))?Voted$/, /^Voter(?: \(you\))?Voted$/, /^Observer(?: \(you\))?Waiting$/]);
+      await expect(statuses(page)).toHaveText(["Voted", "Voted", "Waiting"]);
     }
     await expect(card(voter, "8")).toHaveAttribute("aria-pressed", "false");
     await expect(card(observer, "?")).toHaveAttribute("aria-pressed", "false");
 
     await host.getByRole("button", { name: "Reveal", exact: true }).click();
     for (const page of pages) {
-      await expect(roster(page)).toHaveText([/^Host(?: \(you\))?8$/, /^Voter(?: \(you\))?\?$/, /^Observer(?: \(you\))?No vote$/]);
+      await expect(statuses(page)).toHaveText(["8", "?", "No vote"]);
       for (const value of deck) {
         await expect(card(page, value)).toBeDisabled();
       }
@@ -113,11 +123,11 @@ test("plays a private Fibonacci round in three separate sessions", async ({ page
 
     await host.getByRole("button", { name: "Reset", exact: true }).click();
     for (const page of pages) {
-      await expect(roster(page)).toHaveText([/^Host(?: \(you\))?Waiting$/, /^Voter(?: \(you\))?Waiting$/, /^Observer(?: \(you\))?Waiting$/]);
+      await expect(statuses(page)).toHaveText(["Waiting", "Waiting", "Waiting"]);
       await expect(page.locator("#cards [aria-pressed=true]")).toHaveCount(0);
     }
     await card(observer, "13").click();
-    await expect(roster(host).last()).toHaveText("ObserverVoted");
+    await expect(statuses(host).last()).toHaveText("Voted");
     await observer.goto("about:blank");
     for (const page of [host, voter]) {
       await expect(roster(page)).toHaveCount(2, { timeout: departureTimeout });
@@ -126,6 +136,81 @@ test("plays a private Fibonacci round in three separate sessions", async ({ page
   } finally {
     await Promise.all([voterContext.close(), observerContext.close()]);
   }
+});
+
+test("fits 50 cows at desktop and phone widths without moving survivors during room updates", async ({ page }) => {
+  const users = Array.from({ length: 50 }, (_, index) => ({
+    id: `cow-${index}`, name: index === 49 ? "W".repeat(32) : `Cow ${index}`, hasVoted: false
+  }));
+  let socket;
+  const update = (roster) => socket.send(JSON.stringify({
+    type: "state", hostId: users[0].id, revealed: false, votes: null, users: roster
+  }));
+  await page.routeWebSocket(backend, (route) => {
+    socket = route;
+    socket.send(JSON.stringify({ type: "welcome", userId: users[0].id }));
+    update(users.slice(0, 1));
+  });
+  await enterField(page, site, users[0].name, "Create field");
+
+  const cows = roster(page);
+  const positions = () => cows.evaluateAll((tiles) => Object.fromEntries(tiles.map((tile) => {
+    const { x, y, width, height } = tile.getBoundingClientRect();
+    return [tile.querySelector(".cow-name").textContent, { x, y, width, height }];
+  })));
+  const original = await positions();
+  update(users);
+  await expect(cows).toHaveCount(50);
+  const full = await positions();
+  for (const [name, position] of Object.entries(original)) {
+    expect(full[name]).toEqual(position);
+  }
+
+  const remaining = users.filter((_, index) => index !== 1);
+  update(remaining);
+  await expect(cows).toHaveCount(49);
+  const afterDeparture = await positions();
+  for (const { name } of remaining) {
+    expect(afterDeparture[name]).toEqual(full[name]);
+  }
+
+  const replacement = { id: "replacement", name: "New cow", hasVoted: false };
+  update([...remaining, replacement]);
+  await expect(cows).toHaveCount(50);
+  expect(await positions()).toEqual({ ...afterDeparture, [replacement.name]: full[users[1].name] });
+  update([...remaining.map((user) => ({ ...user, hasVoted: true })), replacement]);
+  await expect(statuses(page).filter({ hasText: "Voted" })).toHaveCount(49);
+  expect(await positions()).toEqual({ ...afterDeparture, [replacement.name]: full[users[1].name] });
+
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const boxes = Object.values(await positions());
+    const pasture = await page.locator("#participants").boundingBox();
+    for (const [index, a] of boxes.entries()) {
+      expect(a.x).toBeGreaterThanOrEqual(pasture.x);
+      expect(a.x + a.width).toBeLessThanOrEqual(pasture.x + pasture.width);
+      for (const b of boxes.slice(index + 1)) {
+        expect(a.x + a.width <= b.x || b.x + b.width <= a.x ||
+          a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await cows.last().scrollIntoViewIfNeeded();
+    await expect(cows.last()).toBeInViewport();
+    const last = cows.last();
+    const art = await last.locator(".cow-art").boundingBox();
+    const name = await last.locator(".cow-name").boundingBox();
+    const status = await last.locator(".cow-status").boundingBox();
+    expect(art.y + art.height).toBeLessThan(name.y);
+    expect(name.y + name.height).toBeLessThan(status.y);
+  }
+
+  const tail = cows.first().locator(".cow-tail");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(() => tail.evaluate((element) => element.getAnimations()[0]?.playState)).toBe("running");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => tail.evaluate((element) => element.getAnimations().length)).toBe(0);
 });
 
 test("validates the trimmed name before opening a socket", async ({ page }) => {
@@ -197,7 +282,7 @@ test("rejoins after server shutdown as a new participant without a vote", async 
     activeRoute.send(JSON.stringify({ type: "error", message: "Rate limit exceeded" }));
     await expect(guest.getByText("Rate limit exceeded")).toBeVisible();
     await card(guest, "3").click();
-    await expect(roster(host).last()).toHaveText("GuestVoted");
+    await expect(statuses(host).last()).toHaveText("Voted");
 
     await activeRoute.close({ code: 1001, reason: "server_shutdown" });
     await upstream.close();
@@ -207,7 +292,8 @@ test("rejoins after server shutdown as a new participant without a vote", async 
     await expect(guest.getByRole("heading", { name: "Estimation field" })).toBeVisible({ timeout: 15_000 });
     expect(identities).toHaveLength(2);
     expect(identities[1]).not.toBe(identities[0]);
-    await expect(roster(host).last()).toHaveText("GuestWaiting");
+    await expect(roster(host).last().locator(".cow-name")).toHaveText("Guest");
+    await expect(statuses(host).last()).toHaveText("Waiting");
     await expect(card(guest, "3")).toHaveAttribute("aria-pressed", "false");
   } finally {
     await guestContext.close();
