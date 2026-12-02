@@ -153,7 +153,7 @@
     .field-toolbar .controls { flex-wrap: nowrap; gap: 0.35rem; margin-top: 0; }
     .field-toolbar :is(input, button) { min-height: 2rem; padding-block: 0.2rem; }
     .field-toolbar button { white-space: nowrap; }
-    #round-status:not(:empty) { flex-basis: 100%; margin: 0; }
+    .field-toolbar > .feedback:not(:empty) { flex-basis: 100%; margin: 0; }
 
     .card-dock {
       min-width: 0;
@@ -164,7 +164,7 @@
 
     #vote-deck { max-width: 68rem; margin-inline: auto; }
     #vote-deck legend { font-size: 0.9rem; }
-    #vote-instructions { margin: 0.12rem 0 0.3rem; font-size: 0.85rem; color: #f1f5df; }
+    #vote-deck .hint { margin: 0.12rem 0 0.3rem; font-size: 0.85rem; color: #f1f5df; }
 
     .cards {
       display: grid;
@@ -196,13 +196,6 @@
     }
 
     .cards button:focus-visible { outline: 3px solid #252b2a; outline-offset: -5px; }
-
-    .cards button:disabled {
-      opacity: 1;
-      border-style: dashed;
-      color: #425553;
-      box-shadow: none;
-    }
 
     .meadow-heading {
       display: flex;
@@ -559,6 +552,7 @@
           <button id="reveal" type="button">Reveal</button>
           <button id="reset" type="button">Reset</button>
         </div>
+        <p id="round-phase" class="feedback" role="status"></p>
         <p id="round-status" class="feedback" role="status"></p>
       </div>
       <section class="meadow" aria-labelledby="participants-title">
@@ -630,10 +624,10 @@
           </div>
         </div>
       </section>
-      <div class="card-dock">
+      <div id="card-dock" class="card-dock">
         <fieldset id="vote-deck">
           <legend>Fibonacci cards</legend>
-          <p id="vote-instructions" class="hint"></p>
+          <p class="hint">Choose a card. Your vote is private until reveal.</p>
           <div id="cards" class="cards"></div>
         </fieldset>
       </div>
@@ -760,8 +754,9 @@
     const share = document.getElementById("share");
     const shareLink = document.getElementById("share-link");
     const copyStatus = document.getElementById("copy-status");
+    const cardDock = document.getElementById("card-dock");
     const voteDeck = document.getElementById("vote-deck");
-    const voteInstructions = document.getElementById("vote-instructions");
+    const roundPhase = document.getElementById("round-phase");
     const participants = document.getElementById("participants");
     const resultLink = document.getElementById("result-link");
     const estimate = document.getElementById("agreed-estimate");
@@ -928,18 +923,24 @@
       snapshot = next;
 
       const isHost = next.hostId === userId;
+      const activeControl = document.activeElement;
+      const wasVoting = cardDock.contains(activeControl);
       share.hidden = !isHost;
       hostControls.hidden = !isHost;
       revealButton.disabled = next.revealed;
       resetButton.disabled = !next.revealed && !next.users.some((participant) => participant.hasVoted);
+      cardDock.hidden = next.revealed;
       voteDeck.disabled = next.revealed;
-      voteInstructions.textContent = next.revealed
-        ? "Votes are revealed. Wait for the host to reset the round."
-        : "Choose a card. Your vote is private until reveal.";
+      const phase = next.revealed ? "Votes are revealed. Wait for the host to reset the round." : "";
+      if (roundPhase.textContent !== phase) roundPhase.textContent = phase;
       renderSelection();
 
       renderCows(next);
       renderEstimate(next);
+      if (next.revealed) {
+        if (wasVoting) resultLink.focus();
+        else if (isHost && activeControl === revealButton) resetButton.focus();
+      }
     }
 
     function connect(rejoining = false) {

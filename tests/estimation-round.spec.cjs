@@ -63,11 +63,12 @@ async function enterField(page, url, name, action) {
   await expect(page.getByRole("heading", { name: "Estimation field" })).toBeVisible({ timeout: 15_000 });
 }
 
-test("plays a private Fibonacci round in three separate sessions", async ({ page: host, context, browser }) => {
+test("plays a private Fibonacci round across separate sessions, including a late joiner", async ({ page: host, context, browser }) => {
   test.setTimeout(90_000);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const voterContext = await browser.newContext();
   const observerContext = await browser.newContext();
+  const lateContext = await browser.newContext();
   try {
     await enterField(host, site, "Host", "Create field");
     const shareLink = await host.getByRole("textbox", { name: "Shareable field link" }).inputValue();
@@ -122,30 +123,45 @@ test("plays a private Fibonacci round in three separate sessions", async ({ page
 
     await host.getByRole("button", { name: "Reveal", exact: true }).click();
     for (const page of pages) {
-      await expect(statuses(page)).toHaveText(["8", "?", "No vote"]);
+      await expect(page.locator("#card-dock")).toBeHidden();
+    }
+    const late = await lateContext.newPage();
+    await enterField(late, shareLink, "Late joiner", "Join field");
+    pages.push(late);
+    for (const page of pages) {
+      await expect(page.locator("#card-dock")).toBeHidden();
+      await expect(cardButtons(page)).toHaveCount(0);
+      await expect(page.getByText("Votes are revealed. Wait for the host to reset the round.")).toBeVisible();
+      await expect(statuses(page)).toHaveText(["8", "?", "No vote", "No vote"]);
       await expect(roster(page).locator(".cow-tag:visible")).toHaveText(["8", "?"]);
+      await expect(page.locator("#agreed-estimate")).toBeVisible();
       await expect(page.locator("#estimate-value")).toHaveText("8");
-      for (const value of deck) {
-        await expect(card(page, value)).toBeDisabled();
-      }
+      await expect(page.getByRole("link", { name: "View round result" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Reset", exact: true })).toHaveCount(page === host ? 1 : 0);
     }
 
-    await host.getByRole("button", { name: "Reset", exact: true }).click();
+    const reset = host.getByRole("button", { name: "Reset", exact: true });
+    await expect(reset).toBeEnabled();
+    await reset.click();
     for (const page of pages) {
-      await expect(statuses(page)).toHaveText(["Waiting", "Waiting", "Waiting"]);
+      await expect(statuses(page)).toHaveText(["Waiting", "Waiting", "Waiting", "Waiting"]);
       await expect(roster(page).locator(".cow-tag:visible")).toHaveCount(0);
       await expect(page.locator("#agreed-estimate")).toBeHidden();
+      await expect(page.locator("#card-dock")).toBeVisible();
+      await expect(cardButtons(page)).toHaveText(deck);
       await expect(page.locator("#cards [aria-pressed=true]")).toHaveCount(0);
     }
-    await card(observer, "13").click();
+    await card(late, "5").click();
     await expect(statuses(host).last()).toHaveText("Voted");
+    await card(observer, "13").click();
+    await expect(statuses(host).nth(2)).toHaveText("Voted");
     await observer.goto("about:blank");
     for (const page of [host, voter]) {
-      await expect(roster(page)).toHaveCount(2, { timeout: departureTimeout });
+      await expect(roster(page)).toHaveCount(3, { timeout: departureTimeout });
       await expect(roster(page).filter({ hasText: "Observer" })).toHaveCount(0);
     }
   } finally {
-    await Promise.all([voterContext.close(), observerContext.close()]);
+    await Promise.all([voterContext.close(), observerContext.close(), lateContext.close()]);
   }
 });
 
@@ -388,8 +404,7 @@ test("keeps the deck keyboard-accessible and renders a reveal-only numeric estim
     } else {
       await expect(estimate.locator("strong")).toHaveText(result);
     }
-    await expect(first).toBeDisabled();
-    await expect(first).toHaveCSS("border-top-style", "dashed");
+    await expect(page.locator("#card-dock")).toBeHidden();
   }
   await resultLink.focus();
   await page.keyboard.press("Enter");
@@ -400,6 +415,53 @@ test("keeps the deck keyboard-accessible and renders a reveal-only numeric estim
   await expect(first).toBeEnabled();
   expect(requests.filter((url) => !url.startsWith("data:"))).toEqual([site]);
 });
+
+for (const { role, width } of [{ role: "host", width: 1280 }, { role: "participant", width: 390 }]) {
+  test(`reclaims the card dock and preserves keyboard navigation for the ${role} at ${width}px`, async ({ page }) => {
+    const height = 720;
+    await page.setViewportSize({ width, height });
+    const isHost = role === "host";
+    const users = [{ id: "host", name: "Host", hasVoted: true }, { id: "guest", name: "Guest", hasVoted: false }];
+    let connection;
+    const update = (revealed) => connection.send(JSON.stringify({
+      type: "state", hostId: "host", users, revealed, votes: revealed ? { host: "8" } : null
+    }));
+    await page.routeWebSocket(backend, (route) => {
+      connection = route;
+      route.send(JSON.stringify({ type: "welcome", userId: isHost ? "host" : "guest" }));
+      update(false);
+    });
+    await enterField(page, `${site}?room=layout-test`, isHost ? "Host" : "Guest", "Join field");
+
+    const meadow = page.getByRole("region", { name: "Participants" });
+    const scroller = meadow.locator(".meadow-scroll");
+    const dock = page.locator("#card-dock");
+    const fieldBottom = () => meadow.evaluate((element) => element.getBoundingClientRect().bottom);
+    expect(await fieldBottom()).toBeLessThan(height);
+    await expect(dock).toBeVisible();
+
+    await scroller.focus();
+    await page.keyboard.press("Tab");
+    await expect(card(page, "1")).toBeFocused();
+    update(true);
+    const result = page.getByRole("link", { name: "View round result" });
+    await expect(result).toBeFocused();
+    await expect(dock).toBeHidden();
+    expect(await fieldBottom()).toBe(height);
+    await page.keyboard.press("Tab");
+    await expect(scroller).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(dock.locator(":focus")).toHaveCount(0);
+    if (isHost) {
+      await result.focus();
+      await page.keyboard.press("Shift+Tab");
+      await expect(page.getByRole("button", { name: "Reset", exact: true })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(result).toBeFocused();
+    }
+    await expect(cardButtons(page)).toHaveCount(0);
+  });
+}
 
 const breedUsers = ["Alex", "Blair", "Casey", "Drew", "Ellis"].map((name, index) => ({
   id: `participant-${index}`, name, hasVoted: false
