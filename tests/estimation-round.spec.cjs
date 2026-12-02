@@ -71,8 +71,11 @@ test("plays a private Fibonacci round in three separate sessions", async ({ page
   try {
     await enterField(host, site, "Host", "Create field");
     const shareLink = await host.getByRole("textbox", { name: "Shareable field link" }).inputValue();
+    const fieldName = await host.locator("#field-name-preview").textContent();
     expect(new URL(shareLink).pathname).toBe(sitePath);
-    expect(new URL(shareLink).searchParams.get("room")).toMatch(/^[a-f0-9]{32}$/);
+    expect(new URL(shareLink).searchParams.get("room")).toMatch(
+      new RegExp(`^${fieldName.toLowerCase().replace(" ", "-")}-[a-f0-9]{24}$`)
+    );
     await host.getByRole("button", { name: "Copy link" }).click();
     await expect(host.getByText("Link copied.")).toBeVisible();
     expect(await host.evaluate(() => navigator.clipboard.readText())).toBe(shareLink);
@@ -84,6 +87,8 @@ test("plays a private Fibonacci round in three separate sessions", async ({ page
     const pages = [host, voter, observer];
 
     for (const [index, page] of pages.entries()) {
+      await expect(page.locator("#field-fence").getByRole("heading")).toHaveText(fieldName);
+      await expect(page).toHaveTitle(`${fieldName} | Udder Consensus`);
       const cows = roster(page);
       await expect(cows.locator(".cow-name")).toHaveText(["Host", "Voter", "Observer"]);
       await expect(cows.locator(".cow-art")).toHaveCount(3);
@@ -142,6 +147,77 @@ test("plays a private Fibonacci round in three separate sessions", async ({ page
   } finally {
     await Promise.all([voterContext.close(), observerContext.close()]);
   }
+});
+
+test("generates and decodes contract-compatible IDs for every field name", async ({ page }) => {
+  const cowWords = ["Udderly", "Bovine", "Moovelous", "Cowtastic", "Grazing", "Pasture", "Heifer", "Dairy"];
+  const planningWords = ["Estimates", "Backlog", "Sprint", "Planning", "Stories", "Points", "Velocity", "Standup"];
+  const expected = cowWords.flatMap((cowWord) => planningWords.map((word) => `${cowWord} ${word}`));
+  await page.goto(site);
+  const generated = await page.evaluate(() => fieldNames.map((name) => {
+    const id = createRoomId(name);
+    return { name, id, decoded: nameFromRoomId(id) };
+  }));
+  expect(generated.map(({ name }) => name).sort()).toEqual(expected.sort());
+  for (const { name, id, decoded } of generated) {
+    expect(id).toMatch(/^[a-z0-9]{4,32}(?:-[a-z0-9]{4,32})*$/);
+    expect(id.length).toBeLessThanOrEqual(128);
+    expect(decoded).toBe(name);
+  }
+});
+
+test("shuffles the preview without connecting and gives same-name fields different links", async ({ page }) => {
+  // Both visits start with Bovine Standup; the same random draw then shuffles to Moovelous Estimates.
+  await page.addInitScript(() => { Math.random = () => 0.24; });
+  const requestedRooms = [];
+  await page.routeWebSocket(backend, (route) => {
+    const params = new URL(route.url()).searchParams;
+    requestedRooms.push(params.get("room"));
+    route.send(JSON.stringify({ type: "welcome", userId: "host" }));
+    route.send(JSON.stringify({
+      type: "state", hostId: "host", revealed: false, votes: null,
+      users: [{ id: "host", name: params.get("name"), hasVoted: false }]
+    }));
+  });
+  const links = [];
+  for (const host of ["First host", "Second host"]) {
+    await page.goto(site);
+    const preview = page.locator("#field-name-preview");
+    const initialName = await preview.textContent();
+    await page.getByRole("button", { name: "Shuffle" }).press("Space");
+    await expect(preview).not.toHaveText(initialName);
+    await expect(preview).toHaveText("Moovelous Estimates");
+    expect(requestedRooms).toHaveLength(links.length);
+    await page.getByRole("textbox", { name: "Your name" }).fill(host);
+    await page.getByRole("button", { name: "Create field" }).click();
+    await expect(page.locator("#field-fence").getByRole("heading")).toHaveText("Moovelous Estimates");
+    await expect(page).toHaveTitle("Moovelous Estimates | Udder Consensus");
+    const link = await page.getByRole("textbox", { name: "Shareable field link" }).inputValue();
+    const room = new URL(link).searchParams.get("room");
+    expect(room).toMatch(/^moovelous-estimates-[a-f0-9]{24}$/);
+    expect(requestedRooms.at(-1)).toBe(room);
+    links.push(link);
+  }
+  expect(links[0]).not.toBe(links[1]);
+
+  const panel = page.locator("#field-fence").getByRole("heading");
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    expect(await panel.evaluate((element) => {
+      const { bottom, left, right } = element.getBoundingClientRect();
+      const { top } = document.querySelector("#participants").getBoundingClientRect();
+      return left >= 0 && right <= innerWidth && bottom <= top &&
+        element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight;
+    })).toBe(true);
+  }
+
+  const legacyRoom = "0123456789abcdef0123456789abcdef";
+  await enterField(page, `${site}?room=${legacyRoom}`, "Guest", "Join field");
+  expect(requestedRooms.at(-1)).toBe(legacyRoom);
+  await expect(page.getByRole("button", { name: "Shuffle" })).toBeHidden();
+  await expect(page.locator("#field-fence")).toBeHidden();
+  await expect(page).toHaveTitle("Udder Consensus | Planning poker");
 });
 
 test("fits 50 cows at desktop and phone widths without moving survivors during room updates", async ({ page }) => {
