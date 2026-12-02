@@ -184,6 +184,102 @@ test("plays a private Fibonacci round across separate sessions, including a late
   }
 });
 
+test("hands the host role to the earliest remaining participant without losing their votes", async ({ page: host, browser, context }) => {
+  test.setTimeout(90_000);
+  const daisyContext = await browser.newContext();
+  const observerContext = await browser.newContext();
+  const hostNotice = (page) => page.locator("#host-status");
+  const hostBadges = (page) => roster(page).filter({ has: page.locator(".cow-host:visible") }).locator(".cow-name");
+  try {
+    await enterField(host, site, "Original host", "Create field");
+    const shareLink = await host.getByRole("textbox", { name: "Shareable field link" }).inputValue();
+    const daisy = await daisyContext.newPage();
+    const observer = await observerContext.newPage();
+    await enterField(daisy, shareLink, "Daisy", "Join field");
+    await enterField(observer, shareLink, "Observer", "Join field");
+    for (const page of [host, daisy, observer]) {
+      await expect(roster(page)).toHaveCount(3);
+      await expect(hostBadges(page)).toHaveText(["Original host"]);
+      await expect(hostNotice(page)).toBeEmpty();
+    }
+
+    await card(host, "2").click();
+    await card(daisy, "5").click();
+    await card(observer, "8").click();
+    await expect(statuses(observer)).toHaveText(["Voted", "Voted", "Voted"]);
+    await host.close();
+
+    const remaining = [daisy, observer];
+    for (const page of remaining) {
+      await expect(roster(page).locator(".cow-name")).toHaveText(["Daisy", "Observer"], { timeout: departureTimeout });
+      await expect(hostBadges(page)).toHaveText(["Daisy"]);
+      await expect(statuses(page)).toHaveText(["Voted", "Voted"]);
+    }
+    await expect(daisy.getByText("You are now the host", { exact: true })).toBeVisible();
+    await expect(observer.getByText("Daisy is now the host", { exact: true })).toBeVisible();
+    await expect(card(daisy, "5")).toHaveAttribute("aria-pressed", "true");
+    await expect(card(observer, "8")).toHaveAttribute("aria-pressed", "true");
+    const reveal = daisy.getByRole("button", { name: "Reveal", exact: true });
+    const reset = daisy.getByRole("button", { name: "Reset", exact: true });
+    for (const action of ["Reveal", "Reset"]) {
+      await expect(observer.getByRole("button", { name: action, exact: true })).toHaveCount(0);
+    }
+    await expect(reveal).toBeVisible();
+    await expect(reveal).toBeEnabled();
+    await expect(reset).toBeVisible();
+    await expect(reset).toBeEnabled();
+    await reveal.click();
+    for (const page of remaining) {
+      await expect(statuses(page)).toHaveText(["5", "8"]);
+    }
+    await reset.click();
+    for (const page of remaining) {
+      await expect(statuses(page)).toHaveText(["Waiting", "Waiting"]);
+      await expect(cardButtons(page)).toHaveText(deck);
+      await expect(page.locator("#cards [aria-pressed=true]")).toHaveCount(0);
+    }
+
+    const returningHost = await context.newPage();
+    await enterField(returningHost, shareLink, "Original host", "Join field");
+    await expect(roster(returningHost).locator(".cow-name")).toHaveText(["Daisy", "Observer", "Original host"]);
+    await expect(hostBadges(returningHost)).toHaveText(["Daisy"]);
+    await expect(hostNotice(returningHost)).toBeEmpty();
+    for (const action of ["Reveal", "Reset"]) {
+      await expect(returningHost.getByRole("button", { name: action, exact: true })).toHaveCount(0);
+    }
+    await expect(hostBadges(daisy)).toHaveText(["Daisy"]);
+  } finally {
+    await Promise.all([daisyContext.close(), observerContext.close()]);
+  }
+});
+
+test("keeps round feedback and the current host when a snapshot does not identify a host", async ({ page }) => {
+  const users = [{ id: "original", name: "Original host", hasVoted: false }];
+  const state = { type: "state", hostId: "original", revealed: false, votes: null, users };
+  let socket;
+  await page.routeWebSocket(backend, (route) => {
+    socket = route;
+    socket.send(JSON.stringify({ type: "welcome", userId: "original" }));
+    socket.send(JSON.stringify(state));
+  });
+  await enterField(page, site, "Original host", "Create field");
+  socket.send(JSON.stringify({ type: "error", message: "Rate limit exceeded" }));
+  const error = page.getByText("Rate limit exceeded", { exact: true });
+  await expect(error).toBeVisible();
+
+  for (const hostId of [undefined, "unknown"]) {
+    const warning = page.waitForEvent("console", {
+      predicate: (message) => message.type() === "warning" &&
+        message.text() === "The server hasn't confirmed who is hosting the field."
+    });
+    socket.send(JSON.stringify({ ...state, hostId }));
+    await warning;
+    await expect(error).toBeVisible();
+    await expect(roster(page).first().locator(".cow-host")).toBeVisible();
+    await expect(page.locator("#host-status")).toBeEmpty();
+  }
+});
+
 test("generates and decodes contract-compatible IDs for every field name", async ({ page }) => {
   const cowWords = ["Udderly", "Bovine", "Moovelous", "Cowtastic", "Grazing", "Pasture", "Heifer", "Dairy"];
   const planningWords = ["Estimates", "Backlog", "Sprint", "Planning", "Stories", "Points", "Velocity", "Standup"];
