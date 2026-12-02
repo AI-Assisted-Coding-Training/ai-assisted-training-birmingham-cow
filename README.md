@@ -28,6 +28,8 @@ The start page suggests a cow-pun name for your field. Use **Shuffle** for a dif
 
 The joined field fills the viewport, with one row of cards along the bottom while voting is open. When the host reveals, the cards disappear for everyone, including anyone who joins before Reset, and the field expands into their space. The votes and round result remain visible. Reset brings the cards back with no selection. Scroll inside the field to see the rest of a large herd. Each screen independently gives newly arrived cows a random Highland, Jersey, Guernsey or Friesian look. Breeds can repeat and stay the same between rounds until a participant leaves. Yellow ear tags show who has voted, then display the votes after reveal. The mown patch in front of the cows shows the most common numeric vote, choosing the higher value on a tie. A `?` is visible after reveal but does not count towards the agreed estimate.
 
+The speaker button in the field's upper-right corner turns mooing on or off. Sound starts off, and your browser remembers your choice for future visits. With sound on, click a cow or use its keyboard control to make it moo on your screen. The cow's mouth rounds while it moos. None of this affects other participants' screens or sound.
+
 ## Testing
 
 Playwright is only a development dependency. Use Node.js 20 or newer to run the browser checks:
@@ -39,6 +41,8 @@ npm test
 ```
 
 The tests serve the app locally and use the live backend for gameplay. They use isolated browser sessions and randomly generated fields, with controlled snapshots for layout, breeds and agreed estimates and controlled connection failures for rejection and shutdown checks. For a manual check, open the local preview and have several other browser windows join from its copied link. At desktop and phone widths, compare the field with the [visual reference](docs/Designer.png): check the layered scenery, distinct coats and silhouettes, and readable labels, tags and cards. Then vote, change a vote, reveal, and reset. Verify that breeds stay the same between rounds, only the host has the round controls, and tags never show vote values before reveal. Tab through the cards to check visible focus, and enable reduced motion to check that tails stop swishing.
+
+To check field sound, join a field with the tab in the foreground and set your device to its usual listening volume. Switch **Sound off** to **Sound on**, then listen for two quiet moos, roughly 10–20 seconds apart. Check that the volume is consistent and the sounding cow's mouth briefly rounds. Click a cow to compare its sound and mouth feedback, then switch back to **Sound off** and confirm the field stays quiet even if you click a cow.
 
 ## Project structure
 

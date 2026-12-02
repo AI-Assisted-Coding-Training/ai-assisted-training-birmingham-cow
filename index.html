@@ -231,6 +231,23 @@
 
     .meadow-scroll:focus-visible { outline-offset: -3px; }
 
+    .sound-toggle {
+      position: absolute;
+      z-index: 1;
+      top: 2.7rem;
+      right: 1.25rem;
+      display: grid;
+      place-items: center;
+      width: 2.75rem;
+      padding: 0;
+      background: #193625;
+      color: #fff1be;
+    }
+
+    .sound-toggle svg { width: 1.25rem; height: 1.25rem; }
+    .sound-toggle[aria-label="Sound on"] .sound-muted,
+    .sound-toggle[aria-label="Sound off"] .sound-waves { display: none; }
+
     .meadow-sky {
       display: block;
       width: 100%;
@@ -321,8 +338,18 @@
     .cow-tile:nth-child(3n) { transform: translateY(-0.2rem); }
     .pasture-gap { visibility: hidden; }
 
-    .cow-figure { position: relative; width: min(100%, 10rem); }
+    .cow-figure {
+      position: relative;
+      width: min(100%, 10rem);
+      border: 0;
+      padding: 0;
+      background: transparent;
+    }
+    .cow-figure:disabled { opacity: 1; }
+    .cow-figure:focus-visible { outline-color: #20371d; }
     .cow-art { display: block; width: 100%; height: auto; }
+    .cow-mouth-open, .cow-tile.is-mooing .cow-mouth-rest { display: none; }
+    .cow-tile.is-mooing .cow-mouth-open { display: inline; }
     .cow-tag {
       position: absolute;
       top: 44%;
@@ -560,6 +587,14 @@
           <h2 id="participants-title">Participants</h2>
           <a id="result-link" href="#agreed-estimate" hidden>View round result</a>
         </div>
+        <button id="sound-toggle" class="sound-toggle" type="button" aria-label="Sound off" title="Sound off">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 9h4l5-4v14l-5-4H3z"/>
+            <path class="sound-muted" d="m16 10 5 5m0-5-5 5"/>
+            <path class="sound-waves" d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>
+          </svg>
+        </button>
         <div class="meadow-scroll" tabindex="0" role="group" aria-labelledby="participants-title">
           <svg class="meadow-sky" viewBox="0 0 720 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
             <defs>
@@ -674,7 +709,7 @@
   </svg>
   <template id="cow-tile">
     <li class="cow-tile">
-      <div class="cow-figure" aria-hidden="true">
+      <button class="cow-figure" type="button" disabled>
       <svg class="cow-art" viewBox="0 0 112 76" aria-hidden="true">
         <ellipse cx="56" cy="68" rx="46" ry="7" fill="url(#cow-shadow)"/>
         <path d="M20 68q-3-4-6-5m8 6q0-4 3-6m63 6q-3-4-1-7m4 7 6-5" fill="none" stroke="#65843e" stroke-width="1.25" stroke-linecap="round"/>
@@ -713,14 +748,16 @@
         </g>
         <ellipse cx="81" cy="51" rx="15.7" ry="10.2" fill="url(#cow-muzzle)" stroke="#704934" stroke-width="1.2"/>
         <path d="M68 48q4-5 11-5m-6 13q5 3 11 2" fill="none" stroke="#fff3db" stroke-opacity=".64" stroke-linecap="round"/>
-        <path d="M74 49q1-1 2.5.8m9.5 0q1.5-2 2.5-1m-11 5q3.5 4 8 0" fill="none" stroke="#75483f" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M74 49q1-1 2.5.8m9.5 0q1.5-2 2.5-1" fill="none" stroke="#75483f" stroke-width="1.7" stroke-linecap="round"/>
+        <path class="cow-mouth-rest" d="M77.5 53.8q3.5 4 8 0" fill="none" stroke="#75483f" stroke-width="1.7" stroke-linecap="round"/>
+        <circle class="cow-mouth-open" cx="81.5" cy="55" r="3.3" fill="#75483f"/>
         <g data-variant="highland">
           <path d="M62 32q1-9 11-12l-1 3q9-6 16-4l-2 3q11 2 14 11l-4-1 2 8-5-3-2 7-4-5-5 5-2-6-5 4-2-5-5 6 1-7-7 4 3-8Z" fill="url(#coat-highland)" stroke="#854222" stroke-width="1" stroke-linejoin="round"/>
           <path d="M66 31q4-5 11-7m-9 12q5-2 8-7m1 7q4-4 4-9m-2 11q3-3 4-7m2 4q3-4 2-8m5 7-2-5m5 1-3-3" fill="none" stroke="#ffcb92" stroke-opacity=".72" stroke-width="1.05" stroke-linecap="round"/>
         </g>
       </svg>
-      <span class="cow-tag" hidden></span>
-      </div>
+      <span class="cow-tag" aria-hidden="true" hidden></span>
+      </button>
       <strong class="cow-name"></strong>
       <span class="cow-status"></span>
       <div class="cow-badges">
@@ -758,7 +795,9 @@
     const voteDeck = document.getElementById("vote-deck");
     const roundPhase = document.getElementById("round-phase");
     const participants = document.getElementById("participants");
+    const meadowScroll = participants.closest(".meadow-scroll");
     const resultLink = document.getElementById("result-link");
+    const soundToggle = document.getElementById("sound-toggle");
     const estimate = document.getElementById("agreed-estimate");
     const estimateLabel = document.getElementById("estimate-label");
     const estimateValue = document.getElementById("estimate-value");
@@ -780,6 +819,19 @@
     let userId;
     let snapshot;
     let selectedVote;
+    const soundPreference = "udder-consensus-sound";
+    let soundEnabled = false;
+    let audio;
+    let mooTimer;
+    let activeMoo;
+
+    try {
+      soundEnabled = localStorage.getItem(soundPreference) === "on";
+    } catch (error) {
+      if (error.name !== "SecurityError") throw error;
+      console.warn("Couldn't read the field sound preference.", error);
+    }
+    renderSoundToggle();
 
     if (invitedRoom) {
       document.getElementById("headline").textContent = "Join a field";
@@ -837,6 +889,117 @@
       }
     }
 
+    function renderSoundToggle() {
+      const label = soundEnabled ? "Sound on" : "Sound off";
+      soundToggle.setAttribute("aria-label", label);
+      soundToggle.title = label;
+      for (const cow of cows.values()) cow.querySelector(".cow-figure").disabled = !soundEnabled;
+    }
+
+    function stopMoo() {
+      if (!activeMoo) return;
+      const { cow, voice } = activeMoo;
+      activeMoo = undefined;
+      cow.classList.remove("is-mooing");
+      voice.stop();
+    }
+
+    function playMoo(cow) {
+      const context = audio;
+      if (!soundEnabled || round.hidden || context?.state !== "running") return;
+      clearTimeout(mooTimer);
+      mooTimer = undefined;
+      stopMoo();
+
+      const now = context.currentTime;
+      const voice = context.createOscillator();
+      const tone = context.createBiquadFilter();
+      const volume = context.createGain();
+      voice.type = "sawtooth";
+      voice.frequency.setValueAtTime(108, now);
+      voice.frequency.linearRampToValueAtTime(146, now + 0.26);
+      voice.frequency.linearRampToValueAtTime(122, now + 0.68);
+      voice.frequency.linearRampToValueAtTime(82, now + 1.2);
+      tone.type = "lowpass";
+      tone.Q.value = 2;
+      tone.frequency.setValueAtTime(340, now);
+      tone.frequency.linearRampToValueAtTime(590, now + 0.24);
+      tone.frequency.linearRampToValueAtTime(310, now + 1.2);
+      volume.gain.setValueAtTime(0, now);
+      volume.gain.linearRampToValueAtTime(0.07, now + 0.18);
+      volume.gain.linearRampToValueAtTime(0.045, now + 0.66);
+      volume.gain.linearRampToValueAtTime(0, now + 1.2);
+      voice.connect(tone).connect(volume).connect(context.destination);
+      activeMoo = { cow, voice };
+      cow.classList.add("is-mooing");
+      voice.onended = () => {
+        voice.disconnect();
+        tone.disconnect();
+        volume.disconnect();
+        if (activeMoo?.voice === voice) {
+          cow.classList.remove("is-mooing");
+          activeMoo = undefined;
+        }
+      };
+      voice.start(now);
+      voice.stop(now + 1.2);
+      scheduleMoo();
+    }
+
+    function scheduleMoo() {
+      if (!soundEnabled || round.hidden || audio?.state !== "running" || mooTimer !== undefined) return;
+      mooTimer = setTimeout(() => {
+        mooTimer = undefined;
+        if (audio?.state !== "running") return;
+        const herd = [...cows.values()];
+        const bounds = meadowScroll.getBoundingClientRect();
+        const visible = herd.filter((cow) => {
+          const figure = cow.querySelector(".cow-figure").getBoundingClientRect();
+          return figure.bottom > bounds.top && figure.top < bounds.bottom;
+        });
+        const candidates = visible.length ? visible : herd;
+        if (candidates.length) playMoo(candidates[Math.floor(Math.random() * candidates.length)]);
+      }, 10_000 + Math.random() * 10_000);
+    }
+
+    async function enableAudio() {
+      if (!window.AudioContext) {
+        roundStatus.textContent = "This browser doesn't support field sound.";
+        return;
+      }
+      let context = audio;
+      try {
+        if (!context) {
+          context = audio = new AudioContext();
+          context.addEventListener("statechange", () => {
+            if (audio !== context) return;
+            if (context.state === "running") scheduleMoo();
+            else stopMoo();
+          });
+        }
+        if (context.state !== "running") await context.resume();
+      } catch (error) {
+        if (!(error instanceof DOMException)) throw error;
+        if (audio !== context) return;
+        console.warn("Couldn't enable field sound.", error);
+        roundStatus.textContent = "Sound is unavailable. Try switching it off and on again.";
+        stopAudio();
+        return;
+      }
+      if (audio === context) scheduleMoo();
+    }
+
+    function stopAudio() {
+      clearTimeout(mooTimer);
+      mooTimer = undefined;
+      stopMoo();
+      const context = audio;
+      audio = undefined;
+      if (context) {
+        context.close().catch((error) => console.warn("Couldn't close field audio.", error));
+      }
+    }
+
     function renderSelection() {
       voteButtons.forEach((button, index) => {
         button.setAttribute("aria-pressed", String(selectedVote === deck[index]));
@@ -851,6 +1014,7 @@
       const present = new Set(state.users.map(({ id }) => id));
       for (const [id, cow] of cows) {
         if (present.has(id)) continue;
+        if (activeMoo?.cow === cow) stopMoo();
         const gap = document.createElement("li");
         gap.className = "pasture-gap";
         gap.setAttribute("aria-hidden", "true");
@@ -862,12 +1026,16 @@
         let cow = cows.get(id);
         if (!cow) {
           cow = cowTemplate.content.firstElementChild.cloneNode(true);
+          const mooButton = cow.querySelector(".cow-figure");
+          mooButton.disabled = !soundEnabled;
+          mooButton.addEventListener("click", () => playMoo(cow));
           cow.dataset.breed = breeds[Math.floor(Math.random() * breeds.length)];
           cows.set(id, cow);
           const gap = participants.querySelector(".pasture-gap");
           if (gap) gap.replaceWith(cow);
           else participants.append(cow);
         }
+        cow.querySelector(".cow-figure").setAttribute("aria-label", `Moo: ${name}`);
         cow.querySelector(".cow-name").textContent = name;
         const revealedVote = state.revealed ? voteFor(state, id) : null;
         const tag = cow.querySelector(".cow-tag");
@@ -959,6 +1127,8 @@
       participants.replaceChildren();
       roundStatus.textContent = "";
       copyStatus.textContent = "";
+      // Use the join gesture to unlock audio for a saved opt-in before the asynchronous socket response.
+      if (soundEnabled) void enableAudio();
       let joined = false;
 
       function finishAttempt() {
@@ -968,6 +1138,7 @@
       }
 
       function connectionFailed() {
+        stopAudio();
         finishAttempt();
         status.textContent = rejoining || invitedRoom
           ? joinFailed : "Couldn't create a field. Check your connection and try again.";
@@ -1019,6 +1190,7 @@
             fence.hidden = !name;
             if (name) document.title = `${name} | Udder Consensus`;
             showView(round);
+            scheduleMoo();
             document.getElementById("round-title").focus();
           }
         } else if (message?.type === "error" && typeof message.message === "string") {
@@ -1031,6 +1203,7 @@
       connection.addEventListener("close", () => {
         socket = null;
         if (joined) {
+          stopAudio();
           showView(disconnected);
           rejoinButton.focus();
         } else {
@@ -1083,8 +1256,24 @@
 
     revealButton.addEventListener("click", () => send({ type: "reveal" }));
     resetButton.addEventListener("click", () => send({ type: "reset" }));
+    soundToggle.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      renderSoundToggle();
+      if (soundEnabled) void enableAudio();
+      else stopAudio();
+      try {
+        localStorage.setItem(soundPreference, soundEnabled ? "on" : "off");
+      } catch (error) {
+        if (!["SecurityError", "QuotaExceededError"].includes(error.name)) throw error;
+        console.warn("Couldn't save the field sound preference.", error);
+        roundStatus.textContent = "The sound setting couldn't be saved for your next visit.";
+      }
+    });
     rejoinButton.addEventListener("click", () => connect(true));
-    window.addEventListener("pagehide", () => socket?.close());
+    window.addEventListener("pagehide", () => {
+      stopAudio();
+      socket?.close();
+    });
   </script>
 </body>
 </html>
