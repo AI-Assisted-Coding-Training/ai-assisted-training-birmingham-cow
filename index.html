@@ -111,8 +111,8 @@
     .feedback { color: #f0c99a; }
     .feedback:empty { margin: 0; }
 
-    .round > section, fieldset {
-      margin: 1.5rem 0;
+    fieldset {
+      margin: 0;
       padding: 0;
       border: 0;
       min-width: 0;
@@ -121,59 +121,196 @@
     h2, legend { margin: 0; font-size: 1.25rem; font-weight: 700; }
     legend { padding: 0; }
 
+    body:has(.round:not([hidden])) { overflow: hidden; }
+    body:has(.round:not([hidden])) > :is(header, footer) { display: none; }
+
+    .round {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      isolation: isolate;
+    }
+
+    .field-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 0.35rem 0.9rem;
+      padding: 0.45rem clamp(0.65rem, 3vw, 2rem);
+      background: #203d2d;
+    }
+
+    .field-toolbar h1 {
+      align-self: center;
+      margin: 0 auto 0 0;
+      font-size: clamp(1.3rem, 3vw, 2rem);
+    }
+
+    #share { flex: 1 1 16rem; min-width: 0; }
+    #share label { font-size: 0.8rem; }
+    .field-toolbar .controls { flex-wrap: nowrap; gap: 0.35rem; margin-top: 0; }
+    .field-toolbar :is(input, button) { min-height: 2rem; padding-block: 0.2rem; }
+    .field-toolbar button { white-space: nowrap; }
+    #round-status:not(:empty) { flex-basis: 100%; margin: 0; }
+
+    .card-dock {
+      min-width: 0;
+      padding: 0.35rem clamp(0.35rem, 2vw, 1.5rem) max(0.55rem, env(safe-area-inset-bottom));
+      border-top: 1px solid #c0d26c;
+      background: linear-gradient(165deg, #446433, #28492c);
+    }
+
+    #vote-deck { max-width: 68rem; margin-inline: auto; }
+    #vote-deck legend { font-size: 0.9rem; }
+    #vote-instructions { margin: 0.12rem 0 0.3rem; font-size: 0.85rem; color: #f1f5df; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: clamp(0.2rem, 1vw, 0.75rem);
+      margin: 0;
+    }
+
     .cards button {
-      min-width: 3rem;
-      background: #182923;
-      color: #fbf3e5;
+      min-height: clamp(2.75rem, 8vw, 6rem);
+      min-width: 0;
+      padding-inline: 0;
+      border: 2px solid #81949b;
+      border-bottom-width: 5px;
+      border-radius: 0.7rem;
+      background: linear-gradient(155deg, #fffefa, #e6eee8);
+      color: #173144;
+      box-shadow: inset 0 0 0 2px #fff, 0 3px 4px #0f201e;
+      font-size: clamp(1rem, 3.6vw, 3.5rem);
+      font-weight: 850;
     }
 
     .cards button[aria-pressed="true"] {
-      background: #eab17b;
-      color: #182923;
-      border-color: #eab17b;
+      border-color: #ab7626;
+      border-bottom-width: 2px;
+      transform: translateY(3px);
+      background: #ffecad;
+      box-shadow: inset 0 0 0 3px #fff7da, 0 1px 2px #0f201e;
     }
 
-    :root:has(.round:not([hidden])) { scrollbar-gutter: stable; }
+    .cards button:focus-visible { outline: 3px solid #252b2a; outline-offset: -5px; }
+
+    .cards button:disabled {
+      opacity: 1;
+      border-style: dashed;
+      color: #425553;
+      box-shadow: none;
+    }
+
+    .meadow-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      position: absolute;
+      z-index: 1;
+      inset: 0 0 auto;
+      padding: 0.4rem clamp(0.65rem, 3vw, 2rem);
+      background: #193625;
+    }
+
+    .meadow-heading a { color: #fff1be; font-weight: 700; }
+    .meadow-heading h2 { font-size: 1rem; }
+
+    .meadow {
+      position: relative;
+      min-height: 0;
+      padding-top: 2.2rem;
+      background:
+        radial-gradient(ellipse at 18% 29%, #fff4d1 0 2px, transparent 3px) 0 0 / 4.7rem 3.9rem,
+        radial-gradient(ellipse at 72% 61%, #ffdc61 0 2px, transparent 3px) 0 0 / 3.9rem 3.2rem,
+        repeating-linear-gradient(169deg, #a4bb5f 0 5rem, #9fb457 5rem 10rem);
+    }
+
+    .meadow-scroll {
+      height: 100%;
+      overflow-y: scroll;
+      overflow-x: hidden;
+      scrollbar-gutter: stable;
+    }
+
+    .meadow-scroll:focus-visible { outline-offset: -3px; }
+
+    .meadow-sky {
+      display: block;
+      width: 100%;
+      height: clamp(7rem, 23dvh, 23rem);
+    }
 
     .pasture {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
-      grid-auto-rows: 12.5rem;
-      gap: 1rem;
-      margin: 0.75rem 0;
-      padding: 1rem;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, max(7.5rem, (100% - 3rem) / 7)), 1fr));
+      grid-auto-rows: 16.5rem;
+      gap: 0.65rem 0.5rem;
+      max-width: 94rem;
+      margin: 0 auto;
+      padding: 0.6rem;
       list-style: none;
-      border: 1px solid #aeb77e;
-      border-radius: 1.5rem;
-      background:
-        radial-gradient(ellipse at 12% 25%, #f5cb70 0 2px, transparent 3px) 0 0 / 4.5rem 5rem,
-        radial-gradient(ellipse at 75% 65%, #eeb1b0 0 2px, transparent 3px) 0 0 / 6rem 7rem,
-        repeating-linear-gradient(165deg, #6e9152 0 6rem, #7d9e59 6rem 12rem);
+    }
+
+    @media (max-width: 580px) {
+      .field-toolbar h1 { width: 100%; }
+      #share { flex-basis: 10rem; }
+      .meadow-sky { height: clamp(7rem, 25dvh, 13rem); }
     }
 
     .cow-tile {
       align-self: stretch;
       display: grid;
-      grid-template-rows: 4.25rem minmax(0, auto) minmax(0, auto) 1.25rem;
       align-content: start;
       justify-items: center;
-      gap: 0.25rem;
-      margin: 0.25rem 0.1rem 0.65rem;
-      padding: 0.35rem;
-      border: 2px solid transparent;
-      border-radius: 1rem;
-      background: #e9ebbe;
-      color: #233620;
+      gap: 0.3rem;
+      min-width: 0;
+      padding: 0.2rem;
+      color: #20371d;
       text-align: center;
       overflow-wrap: anywhere;
     }
 
     .cow-tile:nth-child(3n + 2) { transform: translateY(0.35rem); }
     .cow-tile:nth-child(3n) { transform: translateY(-0.2rem); }
-    .cow-tile.is-self { border-color: #784122; background: #fff3cc; }
     .pasture-gap { visibility: hidden; }
 
-    .cow-art { display: block; width: min(100%, 6.5rem); height: 100%; }
+    .cow-figure { position: relative; width: min(100%, 10rem); }
+    .cow-art { display: block; width: 100%; height: auto; }
+    .cow-tag {
+      position: absolute;
+      top: 44%;
+      right: 3%;
+      min-width: 1.25rem;
+      min-height: 1.28rem;
+      max-width: 32%;
+      padding: 0.19rem 0.17rem 0.09rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border: 1px solid #6d4816;
+      border-radius: 40% 40% 22% 22%;
+      background: linear-gradient(145deg, #fff291, #f8c13b);
+      color: #302006;
+      box-shadow: 1px 2px 2px #3c2b2155;
+      transform: rotate(9deg);
+      font-size: 0.77rem;
+      font-weight: 850;
+      line-height: 1;
+    }
+    .cow-tag::before {
+      content: "";
+      position: absolute;
+      top: 1px;
+      left: calc(50% - 1.5px);
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: #6d4816;
+    }
     .cow-art [data-variant] { display: none; }
     .cow-tile[data-breed="highland"] { --coat: url(#coat-highland); --face: url(#coat-highland); }
     .cow-tile[data-breed="jersey"] { --coat: url(#coat-jersey); --face: url(#face-jersey); }
@@ -203,12 +340,17 @@
 
     .cow-name, .cow-status {
       max-width: 100%;
-      overflow: auto;
+      padding: 0.16rem 0.35rem;
+      border-radius: 0.45rem;
+      background: #faffea;
       font-size: 0.875rem;
       line-height: 1.2;
     }
 
-    .cow-badges { display: flex; gap: 0.25rem; }
+    .cow-name { box-shadow: 0 1px 2px #364d2a55; }
+    .cow-status { max-height: 2.45rem; overflow: auto; }
+    .is-self .cow-name { outline: 2px solid #895324; background: #fff1be; }
+    .cow-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; }
     .cow-badge {
       border-radius: 1rem;
       padding: 0.15rem 0.4rem;
@@ -216,6 +358,32 @@
       color: #fff7e6;
       font-size: 0.75rem;
       font-weight: 700;
+    }
+
+    .mown-estimate {
+      display: grid;
+      justify-items: center;
+      gap: 0.3rem;
+      margin: 0.75rem auto 1.25rem;
+      width: min(90%, 29rem);
+      padding: 0.8rem 1rem 1.3rem;
+      border: 1px solid #687c35;
+      border-radius: 45% / 25%;
+      background:
+        repeating-linear-gradient(108deg, transparent 0 2px, #3c5a1b22 2px 3px, transparent 3px 7px),
+        repeating-linear-gradient(168deg, #dce58b 0 1.05rem, #c5d56f 1.05rem 2.1rem);
+      box-shadow: inset 0 5px 10px #50702e66, 0 3px 9px #42572555;
+      color: #203a17;
+      text-align: center;
+      font-weight: 750;
+    }
+
+    .estimate-value {
+      color: #274719;
+      font-size: clamp(3rem, 12vw, 6rem);
+      font-weight: 900;
+      line-height: 1;
+      text-shadow: 0 2px #f1f3a5, 0 -2px #173a15;
     }
 
     .highland-scene {
@@ -323,29 +491,95 @@
     </div>
 
     <section id="round" class="round" aria-labelledby="round-title" hidden>
-      <h1 id="round-title" tabindex="-1">Estimation field</h1>
-      <div id="share" hidden>
-        <label for="share-link">Shareable field link</label>
-        <div class="controls">
-          <input id="share-link" type="url" readonly>
-          <button id="copy-link" type="button">Copy link</button>
+      <div class="field-toolbar">
+        <h1 id="round-title" tabindex="-1">Estimation field</h1>
+        <div id="share" hidden>
+          <label for="share-link">Shareable field link</label>
+          <div class="controls">
+            <input id="share-link" type="url" readonly>
+            <button id="copy-link" type="button">Copy link</button>
+          </div>
+          <p id="copy-status" class="feedback" role="status"></p>
         </div>
-        <p id="copy-status" class="feedback" role="status"></p>
+        <div id="host-controls" class="controls" hidden>
+          <button id="reveal" type="button">Reveal</button>
+          <button id="reset" type="button">Reset</button>
+        </div>
+        <p id="round-status" class="feedback" role="status"></p>
       </div>
-      <fieldset id="vote-deck">
-        <legend>Fibonacci cards</legend>
-        <p id="vote-instructions" class="hint"></p>
-        <div id="cards" class="cards controls"></div>
-      </fieldset>
-      <div id="host-controls" class="controls" hidden>
-        <button id="reveal" type="button">Reveal</button>
-        <button id="reset" type="button">Reset</button>
-      </div>
-      <p id="round-status" class="feedback" role="status"></p>
-      <section aria-labelledby="participants-title">
-        <h2 id="participants-title">Participants</h2>
-        <ul id="participants" class="pasture" role="list"></ul>
+      <section class="meadow" aria-labelledby="participants-title">
+        <div class="meadow-heading">
+          <h2 id="participants-title">Participants</h2>
+          <a id="result-link" href="#agreed-estimate" hidden>View round result</a>
+        </div>
+        <div class="meadow-scroll" tabindex="0" role="group" aria-labelledby="participants-title">
+          <svg class="meadow-sky" viewBox="0 0 720 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="meadow-blue" x2="0" y2="1">
+                <stop stop-color="#278bcd"/><stop offset="1" stop-color="#e2f5df"/>
+              </linearGradient>
+              <radialGradient id="meadow-sun">
+                <stop stop-color="#fffad2"/><stop offset=".23" stop-color="#fff5c3"/>
+                <stop offset=".26" stop-color="#fff5c3" stop-opacity=".68"/>
+                <stop offset="1" stop-color="#fff2b0" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="meadow-hill" x2=".12" y2="1">
+                <stop stop-color="#bfd777"/><stop offset=".56" stop-color="#7c9f49"/><stop offset="1" stop-color="#507a42"/>
+              </linearGradient>
+              <linearGradient id="meadow-foreground" x2="0" y2="1">
+                <stop stop-color="#d0d977"/><stop offset="1" stop-color="#a4bb5f"/>
+              </linearGradient>
+              <linearGradient id="cloud-white" x2="0" y2="1">
+                <stop stop-color="#fffef0"/><stop offset="1" stop-color="#d7e9ef"/>
+              </linearGradient>
+              <path id="meadow-cloud" d="M0 21c3-5 10-7 17-6 2-9 17-15 26-9 8-11 27-9 33 4 11-2 21 3 21 9 10 0 14 2 17 6H2Z" fill="url(#cloud-white)"/>
+              <g id="meadow-trees">
+                <path d="M8 21h2v8H8Zm13-5h2v11h-2Zm12 5h2v6h-2Z" fill="#655c36"/>
+                <path d="M1 22q-2-9 5-12 5-6 10 0 4-2 7 3 6-7 12-1 6 1 5 9-5 4-11 2-7 2-12-1-8 4-16 0Z" fill="#42693d"/>
+                <path d="M2 17q1-5 5-6 5-5 8 0 5 0 6 5-7 3-10-1-3 5-9 2Zm24 0q1-5 6-5 5-1 6 5-5 2-7-1Z" fill="#83a853"/>
+              </g>
+              <pattern id="meadow-blooms" width="72" height="27" patternUnits="userSpaceOnUse">
+                <path d="M9 22l1-6m23 9 2-6m19 4-1-5m14 2 2-6" fill="none" stroke="#68883f" stroke-linecap="round"/>
+                <path d="M6 17h8m-4-4v8m40-4h6m-3-3v6" stroke="#fff9dd" stroke-width="1.7" stroke-linecap="round"/>
+                <circle cx="10" cy="17" r="1.5" fill="#f3bf34"/><circle cx="35" cy="19" r="2" fill="#ffe06e"/>
+                <circle cx="53" cy="17" r="1" fill="#f3bf34"/><circle cx="69" cy="15" r="1.5" fill="#ffeb8c"/>
+              </pattern>
+            </defs>
+            <path fill="url(#meadow-blue)" d="M0 0h720v210H0z"/>
+            <circle cx="483" cy="47" r="101" fill="url(#meadow-sun)"/>
+            <use href="#meadow-cloud" transform="translate(39 32) scale(1.25)" opacity=".91"/>
+            <use href="#meadow-cloud" transform="translate(233 45) scale(.9)" opacity=".9"/>
+            <use href="#meadow-cloud" transform="translate(365 34) scale(.77)" opacity=".88"/>
+            <use href="#meadow-cloud" transform="translate(531 48) scale(1.12)" opacity=".9"/>
+            <path d="M0 118Q77 76 138 97t133-4 132 8 137-9 180 9v109H0Z" fill="#83a789"/>
+            <path d="M0 107q85 10 146 12t123-22q65-25 148 24T570 112q65-35 150 1v97H0Z" fill="#9abb6d"/>
+            <path d="M0 100q108-12 219 41t221 3 280-35v101H0Z" fill="url(#meadow-hill)"/>
+            <path d="M0 116q102-12 203 34t194 14m11 1q153-60 312-44M0 126q99-7 173 35m296 4q97-35 179-36" fill="none" stroke="#d7de86" stroke-width="2" opacity=".55"/>
+            <use href="#meadow-trees" transform="translate(30 116) scale(1.25)"/>
+            <use href="#meadow-trees" transform="translate(122 126) scale(.78)"/>
+            <use href="#meadow-trees" transform="translate(261 143) scale(.65)"/>
+            <use href="#meadow-trees" transform="translate(408 132) scale(.74)"/>
+            <use href="#meadow-trees" transform="translate(561 109) scale(1.13)"/>
+            <use href="#meadow-trees" transform="translate(656 124) scale(.84)"/>
+            <path d="M0 155q136-19 257 17t245-5 218-10v53H0Z" fill="url(#meadow-foreground)"/>
+            <path d="M0 170q136-19 257 11t245 1 218-14v42H0Z" fill="url(#meadow-blooms)" opacity=".9"/>
+          </svg>
+          <ul id="participants" class="pasture" role="list"></ul>
+          <div role="status">
+            <p id="agreed-estimate" class="mown-estimate" tabindex="-1" hidden>
+              <span id="estimate-label"></span>
+              <strong id="estimate-value" class="estimate-value" hidden></strong>
+            </p>
+          </div>
+        </div>
       </section>
+      <div class="card-dock">
+        <fieldset id="vote-deck">
+          <legend>Fibonacci cards</legend>
+          <p id="vote-instructions" class="hint"></p>
+          <div id="cards" class="cards"></div>
+        </fieldset>
+      </div>
     </section>
 
     <section id="disconnected" aria-labelledby="disconnected-title" hidden>
@@ -389,8 +623,10 @@
   </svg>
   <template id="cow-tile">
     <li class="cow-tile">
+      <div class="cow-figure" aria-hidden="true">
       <svg class="cow-art" viewBox="0 0 112 76" aria-hidden="true">
         <ellipse cx="56" cy="68" rx="46" ry="7" fill="url(#cow-shadow)"/>
+        <path d="M20 68q-3-4-6-5m8 6q0-4 3-6m63 6q-3-4-1-7m4 7 6-5" fill="none" stroke="#65843e" stroke-width="1.25" stroke-linecap="round"/>
         <g class="cow-tail">
           <path d="M29 43Q14 44 12 30" fill="none" stroke="#704934" stroke-width="3" stroke-linecap="round"/>
           <path d="M12 33Q4 29 9 21Q16 25 12 33" fill="var(--face)" stroke="#50352b"/>
@@ -401,11 +637,12 @@
         <ellipse data-variant="smooth" cx="47" cy="44" rx="27" ry="18" fill="var(--coat)" stroke="#50352b" stroke-width="1.4"/>
         <g data-variant="highland">
           <path d="M20 42q0-11 13-15l-1 3q10-6 20-5l-3 3q22-2 26 15l-2 10-4-1-2 8-5-3-4 6-4-4-4 5-4-4-6 3-2-5-7 3-1-5-6 2 1-6-5 1 2-6-4 1Z" fill="var(--coat)" stroke="#50352b" stroke-width="1.4" stroke-linejoin="round"/>
-          <path d="M28 38q6-5 15-6m-15 15q8-1 12-5m3 11q5-2 8-6m1-10q6-2 10 0" fill="none" stroke="#ffcb92" stroke-opacity=".62" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M24 42q4-7 12-9m-8 5q6-5 15-6m-15 15q8-1 12-5m-6 11q6-2 9-6m0 6q5-2 8-6m1-10q6-2 10 0m-9 15 3-3m-10-13 6-2" fill="none" stroke="#ffcb92" stroke-opacity=".68" stroke-width="1.1" stroke-linecap="round"/>
+          <path d="M28 52q6-1 9-4m3 8q5-1 9-6m1 8q6-3 7-6m-14-12q5-4 14-4" fill="none" stroke="#71351e" stroke-opacity=".5" stroke-width="1.05" stroke-linecap="round"/>
         </g>
         <path data-variant="guernsey" d="M21 43q2-11 14-15q9-3 14 0q-3 5 1 8q5 5-2 9l-7 1q-5 2-5 7l-4 5q-11-5-11-15Zm32 17q2-9 10-10l8 3q-7 6-18 7Z" fill="url(#patch-guernsey)"/>
         <path data-variant="friesian" d="M23 39q4-8 11-10q5 1 5 5t-6 8q-8 4-10-3Zm16 20q-6-3-3-8q3-5 12-4q6-1 8-5q4-5 9-1q6 5 1 12q-8 9-27 6Zm12-31q10 1 15 5q-2 4-7 3q-7 0-8-8Z" fill="url(#patch-friesian)"/>
-        <path d="M28 37q8-8 23-7" fill="none" stroke="#fff9ed" stroke-opacity=".36" stroke-width="2" stroke-linecap="round"/>
+        <path d="M28 37q8-8 23-7m-17 26q6 4 16 2m-18 2v3m29-2v3" fill="none" stroke="#fff9ed" stroke-opacity=".42" stroke-width="1.4" stroke-linecap="round"/>
         <path data-variant="smooth" d="M71 28q-11-2-12-13q5 6 15 7m16 6q11-2 12-13q-5 6-15 7" fill="url(#cow-horns)" stroke="#704934" stroke-width="1.2" stroke-linejoin="round"/>
         <path data-variant="highland" d="M73 29C57 31 51 20 52 7q6 13 24 15m12 7c16 2 22-9 21-22q-6 13-24 15" fill="url(#cow-horns)" stroke="#704934" stroke-width="1.2" stroke-linejoin="round"/>
         <ellipse cx="63" cy="32" rx="10" ry="4.8" transform="rotate(22 63 32)" fill="var(--coat)" stroke="#50352b" stroke-width="1.2"/>
@@ -414,21 +651,25 @@
         <path d="M62 40q0-18 19-18t19 18v6q0 13-19 13T62 46Z" fill="var(--face)" stroke="#50352b" stroke-width="1.4"/>
         <path data-variant="guernsey" d="M63 42q-1-17 16-19l-4 6q-4 5 1 9q1 7-5 9l-8-1Zm23-19q11 1 13 14l-6 1q-6-2-4-7Z" fill="url(#patch-guernsey)"/>
         <path data-variant="friesian" d="M63 41q0-9 6-14q8 2 8 8q2 8-8 10l-6 1Zm24-18q8 1 11 10q-4 3-9 0q-5-4-2-10Z" fill="url(#patch-friesian)"/>
-        <g data-variant="small-eyes" fill="#21191b">
-          <circle cx="72" cy="39" r="2.6"/><circle cx="90" cy="39" r="2.6"/>
-          <path d="M71.4 38h.1m17 0h.1" stroke="#fff9ed" stroke-width="1.3" stroke-linecap="round"/>
+        <path data-variant="smooth" d="M68 33q4-6 12-7m-14 17q1-2 3-2m24 1 3 2" fill="none" stroke="#fff1d2" stroke-opacity=".55" stroke-width="1.3" stroke-linecap="round"/>
+        <g data-variant="small-eyes" fill="#21191b" stroke="#bc886d" stroke-width=".65">
+          <ellipse cx="72" cy="39" rx="3.1" ry="3.5"/><ellipse cx="90" cy="39" rx="3.1" ry="3.5"/>
+          <path d="M70.8 37.5h.2m17.8 0h.2" stroke="#fff9ed" stroke-width="1.4" stroke-linecap="round"/>
         </g>
         <g data-variant="jersey" fill="#21191b" stroke="#e1ad87" stroke-width=".8">
           <ellipse cx="71.5" cy="39" rx="4.3" ry="4.8"/><ellipse cx="90.5" cy="39" rx="4.3" ry="4.8"/>
           <path d="M70 37h.1m19 0h.1" stroke="#fff9ed" stroke-width="1.9" stroke-linecap="round"/>
         </g>
         <ellipse cx="81" cy="51" rx="15.7" ry="10.2" fill="url(#cow-muzzle)" stroke="#704934" stroke-width="1.2"/>
-        <path d="M75 49l1 .5m10 0 1-.5m-8 6q2 1.6 4 0" fill="none" stroke="#75483f" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M68 48q4-5 11-5m-6 13q5 3 11 2" fill="none" stroke="#fff3db" stroke-opacity=".64" stroke-linecap="round"/>
+        <path d="M74 49q1-1 2.5.8m9.5 0q1.5-2 2.5-1m-11 5q3.5 4 8 0" fill="none" stroke="#75483f" stroke-width="1.7" stroke-linecap="round"/>
         <g data-variant="highland">
           <path d="M62 32q1-9 11-12l-1 3q9-6 16-4l-2 3q11 2 14 11l-4-1 2 8-5-3-2 7-4-5-5 5-2-6-5 4-2-5-5 6 1-7-7 4 3-8Z" fill="url(#coat-highland)" stroke="#854222" stroke-width="1" stroke-linejoin="round"/>
-          <path d="M67 32q4-5 10-7m0 11q4-4 4-9m4 8q3-4 2-8m5 7-2-5" fill="none" stroke="#ffcb92" stroke-opacity=".72" stroke-width="1.4" stroke-linecap="round"/>
+          <path d="M66 31q4-5 11-7m-9 12q5-2 8-7m1 7q4-4 4-9m-2 11q3-3 4-7m2 4q3-4 2-8m5 7-2-5m5 1-3-3" fill="none" stroke="#ffcb92" stroke-opacity=".72" stroke-width="1.05" stroke-linecap="round"/>
         </g>
       </svg>
+      <span class="cow-tag" hidden></span>
+      </div>
       <strong class="cow-name"></strong>
       <span class="cow-status"></span>
       <div class="cow-badges">
@@ -457,6 +698,10 @@
     const voteDeck = document.getElementById("vote-deck");
     const voteInstructions = document.getElementById("vote-instructions");
     const participants = document.getElementById("participants");
+    const resultLink = document.getElementById("result-link");
+    const estimate = document.getElementById("agreed-estimate");
+    const estimateLabel = document.getElementById("estimate-label");
+    const estimateValue = document.getElementById("estimate-value");
     const cowTemplate = document.getElementById("cow-tile");
     const breeds = ["highland", "jersey", "guernsey", "friesian"];
     const cows = new Map();
@@ -537,18 +782,48 @@
           else participants.append(cow);
         }
         cow.querySelector(".cow-name").textContent = name;
+        const revealedVote = state.revealed ? voteFor(state, id) : null;
+        const tag = cow.querySelector(".cow-tag");
+        tag.hidden = state.revealed ? revealedVote === null : !hasVoted;
+        tag.textContent = state.revealed ? revealedVote ?? "" : hasVoted ? "\u2713" : "";
         cow.querySelector(".cow-status").textContent = state.revealed
-          ? voteFor(state, id) ?? "No vote"
+          ? revealedVote ?? "No vote"
           : hasVoted ? "Voted" : "Waiting";
         cow.classList.toggle("is-self", id === userId);
         cow.querySelector(".cow-you").hidden = id !== userId;
         cow.querySelector(".cow-host").hidden = id !== state.hostId;
       }
 
-      // Only trailing gaps can be removed without moving a surviving cow.
-      while (participants.lastElementChild?.matches(".pasture-gap")) {
-        participants.lastElementChild.remove();
+        // Only trailing gaps can be removed without moving a surviving cow.
+        while (participants.lastElementChild?.matches(".pasture-gap")) {
+          participants.lastElementChild.remove();
+        }
       }
+
+      function renderEstimate(state) {
+        let agreed = "";
+        if (state.revealed) {
+          const totals = new Map();
+          for (const { id } of state.users) {
+            const vote = voteFor(state, id);
+            totals.set(vote, (totals.get(vote) ?? 0) + 1);
+          }
+          let mostVotes = 0;
+          for (const value of deck) {
+            const count = totals.get(value) ?? 0;
+            if (value !== "?" && count > 0 &&
+                (count > mostVotes || (count === mostVotes && Number(value) > Number(agreed)))) {
+              agreed = value;
+              mostVotes = count;
+            }
+          }
+        }
+
+        resultLink.hidden = estimate.hidden = !state.revealed;
+        const label = !state.revealed ? "" : agreed ? "Agreed estimate" : "No agreed estimate";
+        if (estimateLabel.textContent !== label) estimateLabel.textContent = label;
+        estimateValue.hidden = !agreed;
+        if (estimateValue.textContent !== agreed) estimateValue.textContent = agreed;
     }
 
     function renderState(next, me) {
@@ -572,6 +847,7 @@
       renderSelection();
 
       renderCows(next);
+      renderEstimate(next);
     }
 
     function connect(rejoining = false) {
