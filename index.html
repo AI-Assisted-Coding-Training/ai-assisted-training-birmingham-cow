@@ -244,6 +244,56 @@
       height: clamp(7rem, 23dvh, 23rem);
     }
 
+    .field-fence {
+      display: grid;
+      place-items: center;
+      position: relative;
+      isolation: isolate;
+      padding: 0.4rem clamp(1.6rem, 7vw, 4rem);
+    }
+
+    .field-fence::before,
+    .field-fence::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+    }
+
+    .field-fence::before {
+      inset: 20% 5%;
+      background:
+        linear-gradient(#92613b, #634028) top / 100% 0.45rem no-repeat,
+        linear-gradient(#92613b, #634028) bottom / 100% 0.45rem no-repeat;
+    }
+
+    .field-fence::after {
+      --post: linear-gradient(90deg, #674127, #a87448, #634028);
+      inset: 0 5%;
+      background-image: var(--post), var(--post);
+      background-position: left, right;
+      background-size: 0.65rem 100%;
+      background-repeat: no-repeat;
+    }
+
+    @media (min-width: 60rem) {
+      .field-fence::after {
+        background-image: var(--post), var(--post), var(--post), var(--post), var(--post), var(--post);
+        background-position: left, 16%, 32%, 68%, 84%, right;
+      }
+    }
+
+    #field-name {
+      padding: 0.35rem 0.85rem;
+      border: 2px solid #674127;
+      border-radius: 0.25rem;
+      background: repeating-linear-gradient(3deg, #eac28e 0 0.5rem, #e5ba83 0.55rem 0.62rem);
+      color: #382416;
+      box-shadow: 0 2px 3px #523820;
+      font-size: clamp(1rem, 3vw, 1.5rem);
+      line-height: 1.25;
+      text-align: center;
+    }
+
     .pasture {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, max(7.5rem, (100% - 3rem) / 7)), 1fr));
@@ -429,6 +479,10 @@
         <h1 id="headline">Better estimates.<br><span>Made together.</span></h1>
         <p id="entry-intro" class="intro">Create a field and share the link. Your team can vote privately and reveal their estimates together.</p>
         <form id="entry-form" novalidate>
+          <div id="field-name-picker" class="controls" hidden>
+            <p class="hint" aria-live="polite">Field name: <strong id="field-name-preview"></strong></p>
+            <button id="shuffle-name" type="button">Shuffle</button>
+          </div>
           <label for="display-name">Your name</label>
           <p id="name-hint" class="hint">Use 1 to 32 characters.</p>
           <div class="controls">
@@ -564,6 +618,9 @@
             <path d="M0 155q136-19 257 17t245-5 218-10v53H0Z" fill="url(#meadow-foreground)"/>
             <path d="M0 170q136-19 257 11t245 1 218-14v42H0Z" fill="url(#meadow-blooms)" opacity=".9"/>
           </svg>
+          <div id="field-fence" class="field-fence" hidden>
+            <h2 id="field-name"></h2>
+          </div>
           <ul id="participants" class="pasture" role="list"></ul>
           <div role="status">
             <p id="agreed-estimate" class="mown-estimate" tabindex="-1" hidden>
@@ -681,6 +738,9 @@
   <script>
     const backend = "wss://planning-poker-backend-ymq7.onrender.com/ws";
     const deck = ["1", "2", "3", "5", "8", "13", "21", "?"];
+    const cowWords = ["Udderly", "Bovine", "Moovelous", "Cowtastic", "Grazing", "Pasture", "Heifer", "Dairy"];
+    const planningWords = ["Estimates", "Backlog", "Sprint", "Planning", "Stories", "Points", "Velocity", "Standup"];
+    const fieldNames = cowWords.flatMap((cowWord) => planningWords.map((word) => `${cowWord} ${word}`));
     const roomPattern = /^[a-z0-9]{4,32}(?:-[a-z0-9]{4,32})*$/;
     const requestedRoom = new URLSearchParams(location.search).get("room");
     const invitedRoom = requestedRoom && requestedRoom.length <= 128 && roomPattern.test(requestedRoom)
@@ -690,8 +750,13 @@
     const entry = document.getElementById("entry");
     const nameInput = document.getElementById("display-name");
     const startButton = document.getElementById("start");
+    const namePicker = document.getElementById("field-name-picker");
+    const namePreview = document.getElementById("field-name-preview");
+    const shuffleButton = document.getElementById("shuffle-name");
     const entryStatus = document.getElementById("entry-status");
     const round = document.getElementById("round");
+    const fence = document.getElementById("field-fence");
+    const fieldName = document.getElementById("field-name");
     const share = document.getElementById("share");
     const shareLink = document.getElementById("share-link");
     const copyStatus = document.getElementById("copy-status");
@@ -713,6 +778,7 @@
     const rejoinButton = document.getElementById("rejoin");
     const rejoinStatus = document.getElementById("rejoin-status");
 
+    let fieldNameIndex = -1;
     let roomId;
     let displayName;
     let socket;
@@ -724,8 +790,34 @@
       document.getElementById("headline").textContent = "Join a field";
       document.getElementById("entry-intro").textContent = "Enter your name to join your team's estimation field.";
       startButton.textContent = "Join field";
-    } else if (requestedRoom !== null) {
-      entryStatus.textContent = "This field link is invalid. Ask for a new link or create a field below.";
+    } else {
+      shuffleFieldName();
+      namePicker.hidden = false;
+      if (requestedRoom !== null) {
+        entryStatus.textContent = "This field link is invalid. Ask for a new link or create a field below.";
+      }
+    }
+
+    function shuffleFieldName() {
+      const currentIndex = fieldNameIndex;
+      const nextIndex = Math.floor(Math.random() * (fieldNames.length - (currentIndex < 0 ? 0 : 1)));
+      fieldNameIndex = currentIndex >= 0 && nextIndex >= currentIndex ? nextIndex + 1 : nextIndex;
+      namePreview.textContent = fieldNames[fieldNameIndex];
+    }
+
+    function fieldSlug(name) {
+      return name.toLowerCase().replace(" ", "-");
+    }
+
+    function createRoomId(name) {
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(12)),
+        (byte) => byte.toString(16).padStart(2, "0")).join("");
+      return `${fieldSlug(name)}-${code}`;
+    }
+
+    function nameFromRoomId(id) {
+      const match = /^([a-z]+-[a-z]+)-[a-f0-9]{24}$/.exec(id);
+      return match && fieldNames.find((name) => fieldSlug(name) === match[1]);
     }
 
     const cards = document.getElementById("cards");
@@ -856,6 +948,7 @@
       const url = new URL(backend);
       url.search = new URLSearchParams({ room: roomId, name: displayName, deck: "fibonacci" });
       button.disabled = true;
+      if (!rejoining) shuffleButton.disabled = true;
       nameInput.readOnly = true;
       status.textContent = rejoining ? "Rejoining field..." : "Connecting...";
       userId = null;
@@ -869,6 +962,7 @@
 
       function finishAttempt() {
         button.disabled = false;
+        if (!rejoining) shuffleButton.disabled = false;
         nameInput.readOnly = false;
       }
 
@@ -919,6 +1013,10 @@
             link.hash = "";
             link.searchParams.set("room", roomId);
             shareLink.value = link.href;
+            const name = nameFromRoomId(roomId);
+            fieldName.textContent = name ?? "";
+            fence.hidden = !name;
+            if (name) document.title = `${name} | Udder Consensus`;
             showView(round);
             document.getElementById("round-title").focus();
           }
@@ -951,6 +1049,7 @@
       return true;
     }
 
+    shuffleButton.addEventListener("click", shuffleFieldName);
     document.getElementById("entry-form").addEventListener("submit", (event) => {
       event.preventDefault();
       if (startButton.disabled) return;
@@ -963,8 +1062,7 @@
       }
       nameInput.removeAttribute("aria-invalid");
       displayName = name;
-      roomId = invitedRoom ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
-        (byte) => byte.toString(16).padStart(2, "0")).join("");
+      roomId = invitedRoom ?? createRoomId(fieldNames[fieldNameIndex]);
       connect();
     });
 
