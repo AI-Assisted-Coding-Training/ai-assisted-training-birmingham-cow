@@ -174,6 +174,19 @@
     .pasture-gap { visibility: hidden; }
 
     .cow-art { display: block; width: min(100%, 6.5rem); height: 100%; }
+    .cow-art [data-variant] { display: none; }
+    .cow-tile[data-breed="highland"] { --coat: url(#coat-highland); --face: url(#coat-highland); }
+    .cow-tile[data-breed="jersey"] { --coat: url(#coat-jersey); --face: url(#face-jersey); }
+    .cow-tile[data-breed="guernsey"], .cow-tile[data-breed="friesian"] {
+      --coat: url(#coat-white);
+      --face: url(#coat-white);
+    }
+    .cow-tile[data-breed="highland"] [data-variant="highland"],
+    .cow-tile[data-breed="jersey"] [data-variant="jersey"],
+    .cow-tile[data-breed="guernsey"] [data-variant="guernsey"],
+    .cow-tile[data-breed="friesian"] [data-variant="friesian"],
+    .cow-tile:not([data-breed="highland"]) [data-variant="smooth"],
+    .cow-tile:not([data-breed="jersey"]) [data-variant="small-eyes"] { display: inline; }
     .cow-tail {
       transform-origin: 27px 43px;
       animation: tail-swish 3.8s ease-in-out infinite;
@@ -343,25 +356,78 @@
     </section>
   </main>
   <footer>Udder Consensus &middot; Bringing the herd together, one estimate at a time.</footer>
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <defs>
+      <radialGradient id="coat-highland" cx=".35" cy=".2" r=".82">
+        <stop stop-color="#f6ad64"/><stop offset=".57" stop-color="#c36530"/><stop offset="1" stop-color="#75351f"/>
+      </radialGradient>
+      <radialGradient id="coat-jersey" cx=".35" cy=".23" r=".83">
+        <stop stop-color="#fbe0ad"/><stop offset=".58" stop-color="#d6aa73"/><stop offset="1" stop-color="#9a684b"/>
+      </radialGradient>
+      <radialGradient id="face-jersey" cx=".37" cy=".2" r=".84">
+        <stop stop-color="#bc8b63"/><stop offset=".62" stop-color="#79503c"/><stop offset="1" stop-color="#513326"/>
+      </radialGradient>
+      <radialGradient id="coat-white" cx=".35" cy=".21" r=".87">
+        <stop stop-color="#fffefa"/><stop offset=".58" stop-color="#f2eade"/><stop offset="1" stop-color="#b1a699"/>
+      </radialGradient>
+      <linearGradient id="patch-guernsey" x2=".28" y2="1">
+        <stop stop-color="#ecad59"/><stop offset=".6" stop-color="#bd622c"/><stop offset="1" stop-color="#884225"/>
+      </linearGradient>
+      <linearGradient id="patch-friesian" x2=".28" y2="1">
+        <stop stop-color="#4f4b51"/><stop offset=".65" stop-color="#25232a"/><stop offset="1" stop-color="#141218"/>
+      </linearGradient>
+      <radialGradient id="cow-muzzle" cx=".37" cy=".24" r=".78">
+        <stop stop-color="#ffe2c9"/><stop offset=".63" stop-color="#e6a591"/><stop offset="1" stop-color="#b97163"/>
+      </radialGradient>
+      <linearGradient id="cow-horns" x2="0" y2="1">
+        <stop stop-color="#fff7d9"/><stop offset="1" stop-color="#c8a378"/>
+      </linearGradient>
+      <radialGradient id="cow-shadow">
+        <stop stop-color="#334523" stop-opacity=".44"/><stop offset="1" stop-color="#334523" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+  </svg>
   <template id="cow-tile">
     <li class="cow-tile">
       <svg class="cow-art" viewBox="0 0 112 76" aria-hidden="true">
-        <ellipse cx="57" cy="68" rx="43" ry="5" fill="#bac98d"/>
+        <ellipse cx="56" cy="68" rx="46" ry="7" fill="url(#cow-shadow)"/>
         <g class="cow-tail">
-          <path d="M28 43Q14 44 12 30" fill="none" stroke="#71432c" stroke-width="3" stroke-linecap="round"/>
-          <path d="M12 32Q4 28 9 20Q16 25 12 32" fill="#71432c"/>
+          <path d="M29 43Q14 44 12 30" fill="none" stroke="#704934" stroke-width="3" stroke-linecap="round"/>
+          <path d="M12 33Q4 29 9 21Q16 25 12 33" fill="var(--face)" stroke="#50352b"/>
         </g>
-        <path d="M31 53h10v13H31zm31 0h10v13H62z" fill="#71432c"/>
-        <ellipse cx="48" cy="45" rx="27" ry="17" fill="#fff5df" stroke="#71432c" stroke-width="2"/>
-        <path d="M27 37q12-13 22-4q6 8-7 11q-5 3-5 9q-10 3-15-5q0-6 5-11Z" fill="#915b3c"/>
-        <path d="M72 26q-14 3-14-12q5 6 15 6m17 6q14 3 14-12q-5 6-15 6" fill="#ffe1a0" stroke="#71432c" stroke-width="2" stroke-linejoin="round"/>
-        <ellipse cx="65" cy="31" rx="9" ry="5" transform="rotate(22 65 31)" fill="#b77952"/>
-        <ellipse cx="98" cy="31" rx="9" ry="5" transform="rotate(-22 98 31)" fill="#b77952"/>
-        <path d="M63 40q0-18 18-18t18 18v6q0 12-18 12T63 46Z" fill="#fff5df" stroke="#71432c" stroke-width="2"/>
-        <path d="M69 27q9-8 21-3q-3 9-12 10l1-4-7 2Z" fill="#915b3c"/>
-        <path d="M73 40v1m16-1v1" stroke="#452b22" stroke-width="3" stroke-linecap="round"/>
-        <ellipse cx="81" cy="50" rx="16" ry="10" fill="#eaa393" stroke="#71432c" stroke-width="2"/>
-        <path d="M76 49h1m8 0h1m-8 5q3 2 6 0" fill="none" stroke="#71432c" stroke-width="2" stroke-linecap="round"/>
+        <path d="M43 52h8l-1 12q-4 3-8 0zm27 0h8l-1 12q-4 3-8 0z" fill="#67483d" stroke="#50352b"/>
+        <path d="M29 53h11l-1 13q-4 3-10 0zm29 0h11l-1 13q-4 3-10 0z" fill="var(--coat)" stroke="#50352b" stroke-width="1.3"/>
+        <path d="M29 63q5 1 10 0v3q-4 3-10 0zm29 0q5 1 10 0v3q-4 3-10 0z" fill="#50352b"/>
+        <ellipse data-variant="smooth" cx="47" cy="44" rx="27" ry="18" fill="var(--coat)" stroke="#50352b" stroke-width="1.4"/>
+        <g data-variant="highland">
+          <path d="M20 42q0-11 13-15l-1 3q10-6 20-5l-3 3q22-2 26 15l-2 10-4-1-2 8-5-3-4 6-4-4-4 5-4-4-6 3-2-5-7 3-1-5-6 2 1-6-5 1 2-6-4 1Z" fill="var(--coat)" stroke="#50352b" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M28 38q6-5 15-6m-15 15q8-1 12-5m3 11q5-2 8-6m1-10q6-2 10 0" fill="none" stroke="#ffcb92" stroke-opacity=".62" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+        <path data-variant="guernsey" d="M21 43q2-11 14-15q9-3 14 0q-3 5 1 8q5 5-2 9l-7 1q-5 2-5 7l-4 5q-11-5-11-15Zm32 17q2-9 10-10l8 3q-7 6-18 7Z" fill="url(#patch-guernsey)"/>
+        <path data-variant="friesian" d="M23 39q4-8 11-10q5 1 5 5t-6 8q-8 4-10-3Zm16 20q-6-3-3-8q3-5 12-4q6-1 8-5q4-5 9-1q6 5 1 12q-8 9-27 6Zm12-31q10 1 15 5q-2 4-7 3q-7 0-8-8Z" fill="url(#patch-friesian)"/>
+        <path d="M28 37q8-8 23-7" fill="none" stroke="#fff9ed" stroke-opacity=".36" stroke-width="2" stroke-linecap="round"/>
+        <path data-variant="smooth" d="M71 28q-11-2-12-13q5 6 15 7m16 6q11-2 12-13q-5 6-15 7" fill="url(#cow-horns)" stroke="#704934" stroke-width="1.2" stroke-linejoin="round"/>
+        <path data-variant="highland" d="M73 29C57 31 51 20 52 7q6 13 24 15m12 7c16 2 22-9 21-22q-6 13-24 15" fill="url(#cow-horns)" stroke="#704934" stroke-width="1.2" stroke-linejoin="round"/>
+        <ellipse cx="63" cy="32" rx="10" ry="4.8" transform="rotate(22 63 32)" fill="var(--coat)" stroke="#50352b" stroke-width="1.2"/>
+        <ellipse cx="99" cy="32" rx="10" ry="4.8" transform="rotate(-22 99 32)" fill="var(--coat)" stroke="#50352b" stroke-width="1.2"/>
+        <path d="M55 30q5-1 10 4m31 0q5-5 10-4" fill="none" stroke="#c58474" stroke-width="2" stroke-linecap="round"/>
+        <path d="M62 40q0-18 19-18t19 18v6q0 13-19 13T62 46Z" fill="var(--face)" stroke="#50352b" stroke-width="1.4"/>
+        <path data-variant="guernsey" d="M63 42q-1-17 16-19l-4 6q-4 5 1 9q1 7-5 9l-8-1Zm23-19q11 1 13 14l-6 1q-6-2-4-7Z" fill="url(#patch-guernsey)"/>
+        <path data-variant="friesian" d="M63 41q0-9 6-14q8 2 8 8q2 8-8 10l-6 1Zm24-18q8 1 11 10q-4 3-9 0q-5-4-2-10Z" fill="url(#patch-friesian)"/>
+        <g data-variant="small-eyes" fill="#21191b">
+          <circle cx="72" cy="39" r="2.6"/><circle cx="90" cy="39" r="2.6"/>
+          <path d="M71.4 38h.1m17 0h.1" stroke="#fff9ed" stroke-width="1.3" stroke-linecap="round"/>
+        </g>
+        <g data-variant="jersey" fill="#21191b" stroke="#e1ad87" stroke-width=".8">
+          <ellipse cx="71.5" cy="39" rx="4.3" ry="4.8"/><ellipse cx="90.5" cy="39" rx="4.3" ry="4.8"/>
+          <path d="M70 37h.1m19 0h.1" stroke="#fff9ed" stroke-width="1.9" stroke-linecap="round"/>
+        </g>
+        <ellipse cx="81" cy="51" rx="15.7" ry="10.2" fill="url(#cow-muzzle)" stroke="#704934" stroke-width="1.2"/>
+        <path d="M75 49l1 .5m10 0 1-.5m-8 6q2 1.6 4 0" fill="none" stroke="#75483f" stroke-width="1.7" stroke-linecap="round"/>
+        <g data-variant="highland">
+          <path d="M62 32q1-9 11-12l-1 3q9-6 16-4l-2 3q11 2 14 11l-4-1 2 8-5-3-2 7-4-5-5 5-2-6-5 4-2-5-5 6 1-7-7 4 3-8Z" fill="url(#coat-highland)" stroke="#854222" stroke-width="1" stroke-linejoin="round"/>
+          <path d="M67 32q4-5 10-7m0 11q4-4 4-9m4 8q3-4 2-8m5 7-2-5" fill="none" stroke="#ffcb92" stroke-opacity=".72" stroke-width="1.4" stroke-linecap="round"/>
+        </g>
       </svg>
       <strong class="cow-name"></strong>
       <span class="cow-status"></span>
@@ -392,6 +458,7 @@
     const voteInstructions = document.getElementById("vote-instructions");
     const participants = document.getElementById("participants");
     const cowTemplate = document.getElementById("cow-tile");
+    const breeds = ["highland", "jersey", "guernsey", "friesian"];
     const cows = new Map();
     const hostControls = document.getElementById("host-controls");
     const revealButton = document.getElementById("reveal");
@@ -463,6 +530,7 @@
         let cow = cows.get(id);
         if (!cow) {
           cow = cowTemplate.content.firstElementChild.cloneNode(true);
+          cow.dataset.breed = breeds[Math.floor(Math.random() * breeds.length)];
           cows.set(id, cow);
           const gap = participants.querySelector(".pasture-gap");
           if (gap) gap.replaceWith(cow);
