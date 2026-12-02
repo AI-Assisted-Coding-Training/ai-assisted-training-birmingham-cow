@@ -26,7 +26,7 @@ To preview the app, run `python3 -m http.server 8000 --bind 127.0.0.1` from the 
 
 Enter your name to create a field, then use **Copy link** to invite your team. Each participant appears as a named cow in the field. Look for **You** on your own cow and **Host** on the person running the round. Choose a Fibonacci card to vote; the field shows who has voted without showing their votes. The host can **Reveal** the votes and **Reset** for another round. If you lose your connection, **Rejoin** returns you to the field as a new participant without your previous vote.
 
-Each screen independently gives newly arrived cows a random Highland, Jersey, Guernsey or Friesian look. Breeds can repeat and stay the same between rounds until a participant leaves.
+The joined field fills the viewport, with one row of cards along the bottom. Scroll inside the field to see the rest of a large herd. Each screen independently gives newly arrived cows a random Highland, Jersey, Guernsey or Friesian look. Breeds can repeat and stay the same between rounds until a participant leaves. Yellow ear tags show who has voted, then display the votes after reveal. The mown patch in front of the cows shows the most common numeric vote, choosing the higher value on a tie. A `?` is visible after reveal but does not count towards the agreed estimate.
 
 ## Testing
 
@@ -38,7 +38,7 @@ npx playwright install chromium
 npm test
 ```
 
-The tests serve the app locally and use the live backend for gameplay. They use isolated browser sessions and randomly generated fields, with controlled snapshots for layout and breed checks and controlled connection failures for rejection and shutdown checks. For a manual check, open the local preview and have several other browser windows join from its copied link. At desktop and phone widths, check that the coats and silhouettes are distinct, the shading gives the cows depth, and names and badges remain legible. Add more participants if not all four breeds appear. Then vote, change a vote, reveal, and reset. Verify that breeds stay the same between rounds, only the host has the round controls, and no vote values appear under the cows until reveal. Enable reduced motion to check that the tails stop swishing.
+The tests serve the app locally and use the live backend for gameplay. They use isolated browser sessions and randomly generated fields, with controlled snapshots for layout, breeds and agreed estimates and controlled connection failures for rejection and shutdown checks. For a manual check, open the local preview and have several other browser windows join from its copied link. At desktop and phone widths, compare the field with the [visual reference](docs/Designer.png): check the layered scenery, distinct coats and silhouettes, and readable labels, tags and cards. Then vote, change a vote, reveal, and reset. Verify that breeds stay the same between rounds, only the host has the round controls, and tags never show vote values before reveal. Tab through the cards to check visible focus, and enable reduced motion to check that tails stop swishing.
 
 ## Project structure
 

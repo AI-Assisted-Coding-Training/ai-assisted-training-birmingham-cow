@@ -109,6 +109,8 @@ test("plays a private Fibonacci round in three separate sessions", async ({ page
 
     for (const page of pages) {
       await expect(statuses(page)).toHaveText(["Voted", "Voted", "Waiting"]);
+      await expect(roster(page).locator(".cow-tag:visible")).toHaveText(["\u2713", "\u2713"]);
+      await expect(page.locator("#agreed-estimate")).toBeHidden();
     }
     await expect(card(voter, "8")).toHaveAttribute("aria-pressed", "false");
     await expect(card(observer, "?")).toHaveAttribute("aria-pressed", "false");
@@ -116,6 +118,8 @@ test("plays a private Fibonacci round in three separate sessions", async ({ page
     await host.getByRole("button", { name: "Reveal", exact: true }).click();
     for (const page of pages) {
       await expect(statuses(page)).toHaveText(["8", "?", "No vote"]);
+      await expect(roster(page).locator(".cow-tag:visible")).toHaveText(["8", "?"]);
+      await expect(page.locator("#estimate-value")).toHaveText("8");
       for (const value of deck) {
         await expect(card(page, value)).toBeDisabled();
       }
@@ -124,6 +128,8 @@ test("plays a private Fibonacci round in three separate sessions", async ({ page
     await host.getByRole("button", { name: "Reset", exact: true }).click();
     for (const page of pages) {
       await expect(statuses(page)).toHaveText(["Waiting", "Waiting", "Waiting"]);
+      await expect(roster(page).locator(".cow-tag:visible")).toHaveCount(0);
+      await expect(page.locator("#agreed-estimate")).toBeHidden();
       await expect(page.locator("#cards [aria-pressed=true]")).toHaveCount(0);
     }
     await card(observer, "13").click();
@@ -140,11 +146,13 @@ test("plays a private Fibonacci round in three separate sessions", async ({ page
 
 test("fits 50 cows at desktop and phone widths without moving survivors during room updates", async ({ page }) => {
   const users = Array.from({ length: 50 }, (_, index) => ({
-    id: `cow-${index}`, name: index === 49 ? "W".repeat(32) : `Cow ${index}`, hasVoted: false
+    id: `cow-${index}`,
+    name: index === 0 ? "\u754c".repeat(32) : index === 2 ? "\u68ee".repeat(32) : index === 49 ? "W".repeat(32) : `Cow ${index}`,
+    hasVoted: false
   }));
   let socket;
-  const update = (roster) => socket.send(JSON.stringify({
-    type: "state", hostId: users[0].id, revealed: false, votes: null, users: roster
+  const update = (roster, votes = null) => socket.send(JSON.stringify({
+    type: "state", hostId: users[0].id, revealed: votes !== null, votes, users: roster
   }));
   await page.routeWebSocket(backend, (route) => {
     socket = route;
@@ -158,6 +166,25 @@ test("fits 50 cows at desktop and phone widths without moving survivors during r
     const { x, y, width, height } = tile.getBoundingClientRect();
     return [tile.querySelector(".cow-name").textContent, { x, y, width, height }];
   })));
+  const verifyVisibleContents = async () => {
+    const overflow = await cows.evaluateAll((tiles) => tiles.flatMap((tile) => {
+      const bounds = tile.getBoundingClientRect();
+      const content = [...tile.querySelectorAll(".cow-art, .cow-tag, .cow-name, .cow-status, .cow-badge")]
+        .filter((element) => !element.hidden);
+      return content.flatMap((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        return left < bounds.left || right > bounds.right || top < bounds.top || bottom > bounds.bottom
+          || (element.matches(".cow-name") && element.scrollHeight > element.clientHeight)
+          ? [{ name: tile.querySelector(".cow-name").textContent, part: element.getAttribute("class") }]
+          : [];
+      });
+    }));
+    expect(overflow).toEqual([]);
+  };
+  for (const width of [320, 390, 430, 1280]) {
+    await page.setViewportSize({ width, height: 720 });
+    await verifyVisibleContents();
+  }
   const original = await positions();
   update(users);
   await expect(cows).toHaveCount(50);
@@ -182,9 +209,12 @@ test("fits 50 cows at desktop and phone widths without moving survivors during r
   await expect(statuses(page).filter({ hasText: "Voted" })).toHaveCount(49);
   expect(await positions()).toEqual({ ...afterDeparture, [replacement.name]: full[users[1].name] });
 
-  for (const width of [1280, 390, 320]) {
+  for (const width of [1280, 436, 425, 390, 320]) {
     await page.setViewportSize({ width, height: 720 });
-    await page.evaluate(() => window.scrollTo(0, 0));
+    const field = page.getByRole("region", { name: "Estimation field" });
+    const scroller = field.locator(".meadow-scroll");
+    await scroller.evaluate((element) => { element.scrollTop = 0; });
+    expect(await field.boundingBox()).toEqual({ x: 0, y: 0, width, height: 720 });
     const boxes = Object.values(await positions());
     const pasture = await page.locator("#participants").boundingBox();
     for (const [index, a] of boxes.entries()) {
@@ -196,14 +226,38 @@ test("fits 50 cows at desktop and phone widths without moving survivors during r
       }
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await verifyVisibleContents();
+    const cards = () => cardButtons(page).evaluateAll((buttons) => buttons.map((button) => {
+      const { left, right, top, bottom } = button.getBoundingClientRect();
+      return { left, right, top, bottom };
+    }));
+    const docked = await cards();
+    expect(docked).toHaveLength(8);
+    for (const [index, box] of docked.entries()) {
+      expect(box.top).toBe(docked[0].top);
+      expect(box.bottom).toBeGreaterThan(700);
+      expect(box.bottom).toBeLessThanOrEqual(720);
+      expect(box.left).toBeGreaterThanOrEqual(index ? docked[index - 1].right : 0);
+      expect(box.right).toBeLessThanOrEqual(width);
+    }
     await cows.last().scrollIntoViewIfNeeded();
     await expect(cows.last()).toBeInViewport();
+    expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await cards()).toEqual(docked);
     const last = cows.last();
     const art = await last.locator(".cow-art").boundingBox();
     const name = await last.locator(".cow-name").boundingBox();
     const status = await last.locator(".cow-status").boundingBox();
+    const tile = await last.boundingBox();
     expect(art.y + art.height).toBeLessThan(name.y);
     expect(name.y + name.height).toBeLessThan(status.y);
+    expect(status.y + status.height).toBeLessThan(tile.y + tile.height);
+    expect(await last.locator(".cow-name").evaluate((label) => label.scrollHeight <= label.clientHeight)).toBe(true);
+    update([...remaining, replacement], { [users[0].id]: "21", [users[2].id]: "?" });
+    await expect(cows.first().locator(".cow-status")).toHaveText("21");
+    await verifyVisibleContents();
+    update([...remaining.map((user) => ({ ...user, hasVoted: true })), replacement]);
+    await expect(cows.first().locator(".cow-status")).toHaveText("Voted");
   }
 
   const tail = cows.first().locator(".cow-tail");
@@ -211,6 +265,64 @@ test("fits 50 cows at desktop and phone widths without moving survivors during r
   await expect.poll(() => tail.evaluate((element) => element.getAnimations()[0]?.playState)).toBe("running");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(() => tail.evaluate((element) => element.getAnimations().length)).toBe(0);
+});
+
+test("keeps the deck keyboard-accessible and renders a reveal-only numeric estimate without fetching artwork", async ({ page }) => {
+  const users = ["Alex", "Blair", "Casey", "Drew"].map((name, index) => ({ id: `u${index}`, name }));
+  const requests = [];
+  page.on("request", (request) => requests.push(request.url()));
+  let connection;
+  const update = (votes) => connection.send(JSON.stringify({
+    type: "state",
+    hostId: users[0].id,
+    revealed: votes !== null,
+    votes,
+    users: users.map((user) => ({ ...user, hasVoted: Boolean(votes?.[user.id]) }))
+  }));
+  await page.routeWebSocket(backend, (route) => {
+    connection = route;
+    route.send(JSON.stringify({ type: "welcome", userId: users[0].id }));
+    update(null);
+  });
+  await enterField(page, site, users[0].name, "Create field");
+  await page.locator(".meadow-scroll").focus();
+  await page.keyboard.press("Tab");
+  const first = card(page, "1");
+  await expect(first).toBeFocused();
+  expect(await first.evaluate((button) => button.matches(":focus-visible"))).toBe(true);
+  await page.keyboard.press("Space");
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(first).toHaveCSS("border-bottom-width", "2px");
+
+  const estimate = page.locator("#agreed-estimate");
+  const resultLink = page.getByRole("link", { name: "View round result" });
+  await expect(estimate).toBeHidden();
+  await expect(resultLink).toBeHidden();
+  for (const [votes, result] of [
+    [{ u0: "3", u1: "3", u2: "21", u3: "?" }, "3"],
+    [{ u0: "3", u1: "21" }, "21"],
+    [{ u0: "?" }, null],
+    [{}, null]
+  ]) {
+    update(votes);
+    await expect(estimate).toBeVisible();
+    if (result === null) {
+      await expect(estimate).toHaveText("No agreed estimate");
+      await expect(estimate.locator("strong")).toBeHidden();
+    } else {
+      await expect(estimate.locator("strong")).toHaveText(result);
+    }
+    await expect(first).toBeDisabled();
+    await expect(first).toHaveCSS("border-top-style", "dashed");
+  }
+  await resultLink.focus();
+  await page.keyboard.press("Enter");
+  await expect(estimate).toBeFocused();
+  update(null);
+  await expect(estimate).toBeHidden();
+  await expect(resultLink).toBeHidden();
+  await expect(first).toBeEnabled();
+  expect(requests.filter((url) => !url.startsWith("data:"))).toEqual([site]);
 });
 
 const breedUsers = ["Alex", "Blair", "Casey", "Drew", "Ellis"].map((name, index) => ({
