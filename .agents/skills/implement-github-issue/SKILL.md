@@ -1,6 +1,6 @@
 ---
 name: implement-github-issue
-description: Implement one GitHub issue from its number or URL, with an approved implementation plan, a dedicated Gitflow branch, acceptance-criteria verification, and a GitHub PR for review. Use when the user asks to implement, build, or fix a single GitHub issue.
+description: Implement one GitHub issue from its number or URL, with an approved implementation plan, a dedicated Gitflow branch, acceptance-criteria verification, an independent issue-reviewer subagent gate, and a GitHub PR for review. Use when the user asks to implement, build, or fix a single GitHub issue.
 ---
 
 # Implement a GitHub Issue
@@ -69,19 +69,29 @@ After approval, recheck Git status and the ticket's requirements. If requirement
 - If a criterion proves inappropriate or the plan needs a material scope/behaviour change, flag it immediately and obtain an explicit decision and revised approval before proceeding. Never weaken a test or criterion just to get a pass.
 - If blocked by missing services, access, data, tooling, or repeated unsuccessful attempts, report the exact blocker and unresolved criteria, then ask for direction. Do not claim completion or create a ready-for-review PR with unresolved criteria. An incomplete draft PR requires explicit user approval and must clearly list the gaps.
 
-## 5. Commit and create a PR for approval
+## 5. Review the implementation with the issue-reviewer subagent
 
-Only proceed with a ready-for-review PR when every criterion is **Passed** or explicitly **Excluded by user**, and relevant validation is complete.
+- After implementation and validation, invoke the repository's [`issue-reviewer`](../../../.github/agents/issue-reviewer.agent.md) custom agent as a subagent. This is a required independent review before committing and creating the PR, not a self-review by the implementing agent.
+- Supply the canonical issue URL and repository, full issue body and relevant clarifications, approved plan, complete criterion matrix, and all user-approved amendments and exclusions with their decisions. Include the repository location, dedicated branch, intended PR base, exact diff base commit, implementation summary, changed-file list, and validation commands, actual results, and manual/browser evidence with limitations.
+- Use the approved base branch's merge-base with `HEAD` as the exact diff base commit (`git merge-base <approved-base-ref> HEAD`). Ensure the handoff includes committed, staged, unstaged, and relevant untracked changes, not just the latest commit.
+- Wait for the subagent's complete report. If the custom agent cannot be discovered or invoked, report the blocker and ask for direction; do not silently substitute self-review, skip the gate, or claim a pass.
+- Address each actionable finding within the approved scope, rerun affected checks, and update the criterion evidence. If resolving a finding changes scope or criteria, obtain revised user approval first. For blockers or unverified criteria, obtain the missing information or evidence rather than treating them as passed.
+- Resume the same reviewer with the fixes, updated diff and evidence, and prior finding IDs for re-review. Repeat until its verdict is **Pass** with no required fixes or verification gaps. If a finding is disputed or cannot be resolved, surface it to the user rather than dismissing it yourself. A user decision changing requirements must be included in the re-review.
+- The review applies only to the reviewed requirements and change set. Any later implementation, test, or requirement change requires updated validation and re-review before PR creation. Preserve the final report for the PR summary.
+
+## 6. Commit and create a PR for approval
+
+Only proceed with a ready-for-review PR when every criterion is **Passed** or explicitly **Excluded by user**, relevant validation is complete, and the `issue-reviewer` subagent has returned **Pass** for the final change set. The explicit user-approved incomplete draft exception in step 4 must still include an attempted subagent review and disclose its verdict, findings, and unresolved criteria; it is not a passing review.
 
 - Inspect the final diff for scope, accidental files, secrets, and regressions. Stage only this ticket's files explicitly.
 - Load the repository's `create-pr` skill and follow its Conventional Commit, push, and PR workflow. Keep the dedicated ticket branch and approved base established above; do not switch to or reuse another branch.
 - Include the issue reference in the commit body and PR title, for example `feat(voting): add private voting (#123)`. Use `OWNER/REPO#123` for a different repository. Include the required Copilot co-author trailer.
 - Push without force. Surface authentication, push, or PR errors and stop rather than reporting success. If a PR already exists for the ticket branch, ask whether to update it instead of creating a duplicate.
-- The PR body must include the implementation summary, changes, the issue link, reproducible test steps and actual results, and the final criterion matrix with evidence. Explicitly list exclusions and approved criterion amendments with reasons. Use `Closes #123` only if the PR targets the default branch and merging it should close the issue; otherwise use `Refs #123`. Use the fully qualified reference for a different repository.
+- The PR body must include the implementation summary, changes, the issue link, reproducible test steps and actual results, the final criterion matrix with evidence, and the subagent review verdict with findings addressed and any limitations. Explicitly list exclusions and approved criterion amendments with reasons. Use `Closes #123` only if the PR targets the default branch and merging it should close the issue; otherwise use `Refs #123`. Use the fully qualified reference for a different repository.
 - Keep private issue and linked resource details out of public GitHub PRs. Verify the destination's visibility and share only authorised, necessary context; ask if disclosure is uncertain.
 - Verify the returned PR's head, base, URL, and open state. If CI is pending, say so; CI-dependent criteria cannot be passed until their checks succeed.
 - Do not merge the PR, approve it on the user's behalf, or directly edit, close, or comment on the issue unless separately requested.
 
-## 6. Report the outcome
+## 7. Report the outcome
 
-Return the issue reference, implementation summary, branch and base, validation results, any approved exclusions or remaining limitations, and the verified PR URL. Make clear that the PR awaits human approval, not that the issue has been closed.
+Return the issue reference, implementation summary, branch and base, validation results, subagent review verdict, any approved exclusions or remaining limitations, and the verified PR URL. Make clear that the PR awaits human approval, not that the issue has been closed.

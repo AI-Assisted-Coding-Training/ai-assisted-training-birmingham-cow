@@ -46,6 +46,7 @@ The tests serve the app locally and use the live backend for gameplay. They use 
 |---|---|
 | `index.html` | Complete application, including its styles and JavaScript |
 | `tests/` | Playwright browser checks |
+| `.github/agents/` | Custom agents, including the issue implementation reviewer |
 | `.github/workflows/deploy-pages.yml` | GitHub Pages deployment workflow |
 | `docs/` | Project documentation, including the [API contract](docs/api-contract.md) |
 | `.agents/skills/` | Agent skills |
@@ -68,4 +69,6 @@ Repository **Settings > Pages > Build and deployment > Source** must be set to *
 
 Ask Copilot to **implement GitHub issue `#123`** to use the [implement-github-issue skill](.agents/skills/implement-github-issue/SKILL.md). It requires an authenticated GitHub CLI with access to the issue and the PR repository.
 
-The skill reads the issue, its parent issues, and relevant links and attachments before proposing an implementation and verification plan. It waits for explicit approval before making changes. Each issue gets a separate branch such as `feature/123-add-private-voting`. It verifies every acceptance criterion, flags inappropriate criteria for a user decision, and creates a PR for human approval once verification is complete. Approved exclusions remain visible in the final report and PR.
+The skill reads the issue, its parent issues, and relevant links and attachments before proposing an implementation and verification plan. It waits for explicit approval before making changes. Each issue gets a separate branch such as `feature/123-add-private-voting`. It verifies every acceptance criterion and flags inappropriate criteria for a user decision.
+
+Before committing and creating the PR, the skill calls the [issue-reviewer custom agent](.github/agents/issue-reviewer.agent.md) as an independent subagent. The reviewer inspects the issue, approved criteria, complete current changes, and validation evidence without editing files. Findings must be addressed and re-reviewed until it returns **Pass** before a ready-for-review PR can be created. Missing evidence or an unavailable reviewer blocks that gate; an explicitly approved incomplete draft must disclose the review verdict and remaining gaps. Approved exclusions and the review outcome remain visible in the final report and PR, which still requires human approval.
