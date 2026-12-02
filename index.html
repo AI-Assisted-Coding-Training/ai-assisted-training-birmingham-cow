@@ -430,30 +430,94 @@
       font-weight: 700;
     }
 
-    .mown-estimate {
+    .estimate-result {
       display: grid;
-      justify-items: center;
-      gap: 0.3rem;
-      margin: 0.75rem auto 1.25rem;
       width: min(90%, 29rem);
-      padding: 0.8rem 1rem 1.3rem;
-      border: 1px solid #687c35;
+      margin-inline: auto;
+      text-align: center;
+    }
+
+    .estimate-result > * { grid-area: 1 / 1; }
+    .estimate-result > [role="status"] { display: grid; z-index: 1; }
+
+    #agreed-estimate {
+      margin: 0.75rem 0 1.25rem;
+      padding: 0.8rem 1rem;
+      color: #203a17;
+      font-weight: 750;
+    }
+
+    #estimate-value {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .mown-grass {
+      position: relative;
+      display: none;
+      opacity: 0;
+      overflow: hidden;
+      margin: 0.75rem 0 1.25rem;
+      padding: 2rem 1rem 1rem;
       border-radius: 45% / 25%;
       background:
         repeating-linear-gradient(108deg, transparent 0 2px, #3c5a1b22 2px 3px, transparent 3px 7px),
         repeating-linear-gradient(168deg, #dce58b 0 1.05rem, #c5d56f 1.05rem 2.1rem);
-      box-shadow: inset 0 5px 10px #50702e66, 0 3px 9px #42572555;
-      color: #203a17;
-      text-align: center;
-      font-weight: 750;
+      box-shadow: inset 0 5px 14px #50702e66;
+      transition: opacity 750ms ease-out, display 750ms allow-discrete;
     }
 
-    .estimate-value {
+    .mown-grass.is-mown {
+      display: block;
+      opacity: 1;
+      transition: none;
+    }
+
+    .mown-lettering {
+      display: block;
       color: #274719;
       font-size: clamp(3rem, 12vw, 6rem);
       font-weight: 900;
       line-height: 1;
-      text-shadow: 0 2px #f1f3a5, 0 -2px #173a15;
+    }
+
+    @media (forced-colors: none) {
+      .mown-lettering {
+        background: repeating-linear-gradient(168deg, #24451b 0 0.55rem, #405620 0.55rem 1.1rem);
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 1px #eff4b9);
+      }
+    }
+
+    .lawnmower {
+      position: absolute;
+      width: clamp(2.4rem, 8vw, 3.75rem);
+      top: 54%;
+      left: 0;
+      visibility: hidden;
+    }
+
+    .is-mown .mown-lettering { animation: mow-lettering 1.35s linear both; }
+    .is-mown .lawnmower { animation: mow-across 1.35s linear; }
+
+    @keyframes mow-lettering {
+      from { clip-path: inset(0 100% 0 0); }
+      to { clip-path: inset(0); }
+    }
+
+    @keyframes mow-across {
+      from { left: 0; transform: translateX(-100%); visibility: visible; }
+      to { left: 100%; transform: translateX(0); visibility: visible; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mown-grass { transition: none; }
+      .is-mown .mown-lettering, .is-mown .lawnmower { animation: none; }
     }
 
     .highland-scene {
@@ -652,11 +716,24 @@
             <h2 id="field-name"></h2>
           </div>
           <ul id="participants" class="pasture" role="list"></ul>
-          <div role="status">
-            <p id="agreed-estimate" class="mown-estimate" tabindex="-1" hidden>
-              <span id="estimate-label"></span>
-              <strong id="estimate-value" class="estimate-value" hidden></strong>
-            </p>
+          <div class="estimate-result">
+            <div class="mown-grass" aria-hidden="true">
+              <span class="mown-lettering"></span>
+              <svg class="lawnmower" viewBox="0 0 64 36" focusable="false">
+                <path d="M25 25 12 7H3" fill="none" stroke="#283523" stroke-width="4" stroke-linecap="round"/>
+                <path d="M30 22v-6a4 4 0 0 1 4-4h14l6 10" fill="#f3bc47" stroke="#283523" stroke-width="2"/>
+                <rect x="21" y="21" width="40" height="9" rx="4" fill="#ad3a26" stroke="#283523" stroke-width="2"/>
+                <circle cx="28" cy="29" r="6" fill="#283523"/>
+                <circle cx="52" cy="29" r="6" fill="#283523"/>
+                <path d="M28 29h.1m23.9 0h.1" stroke="#e0e9c9" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div role="status">
+              <p id="agreed-estimate" tabindex="-1" hidden>
+                <span id="estimate-label"></span>
+                <strong id="estimate-value" hidden></strong>
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -802,6 +879,8 @@
     const estimate = document.getElementById("agreed-estimate");
     const estimateLabel = document.getElementById("estimate-label");
     const estimateValue = document.getElementById("estimate-value");
+    const mownGrass = document.querySelector(".mown-grass");
+    const mownLettering = mownGrass.querySelector(".mown-lettering");
     const cowTemplate = document.getElementById("cow-tile");
     const breeds = ["highland", "jersey", "guernsey", "friesian"];
     const cows = new Map();
@@ -1057,30 +1136,41 @@
         }
       }
 
-      function renderEstimate(state) {
-        let agreed = "";
-        if (state.revealed) {
-          const totals = new Map();
-          for (const { id } of state.users) {
-            const vote = voteFor(state, id);
-            totals.set(vote, (totals.get(vote) ?? 0) + 1);
-          }
-          let mostVotes = 0;
-          for (const value of deck) {
-            const count = totals.get(value) ?? 0;
-            if (value !== "?" && count > 0 &&
-                (count > mostVotes || (count === mostVotes && Number(value) > Number(agreed)))) {
-              agreed = value;
-              mostVotes = count;
-            }
-          }
-        }
+    function agreedVote(votes, orderedDeck) {
+      const totals = new Map();
+      for (const vote of votes) {
+        if (vote != null && vote !== "?") totals.set(vote, (totals.get(vote) ?? 0) + 1);
+      }
 
-        resultLink.hidden = estimate.hidden = !state.revealed;
-        const label = !state.revealed ? "" : agreed ? "Agreed estimate" : "No agreed estimate";
-        if (estimateLabel.textContent !== label) estimateLabel.textContent = label;
-        estimateValue.hidden = !agreed;
-        if (estimateValue.textContent !== agreed) estimateValue.textContent = agreed;
+      let agreed = "";
+      let mostVotes = 0;
+      for (const value of orderedDeck) {
+        const count = totals.get(value) ?? 0;
+        if (count > 0 && count >= mostVotes) {
+          agreed = value;
+          mostVotes = count;
+        }
+      }
+      return agreed;
+    }
+
+    function renderEstimate(state) {
+      const agreed = state.revealed ? agreedVote(state.users.map(({ id }) => voteFor(state, id)), deck) : "";
+
+      resultLink.hidden = estimate.hidden = !state.revealed;
+      const label = !state.revealed ? "" : agreed ? "Agreed estimate" : "No agreed estimate";
+      if (estimateLabel.textContent !== label) estimateLabel.textContent = label;
+      estimateValue.hidden = !agreed;
+      if (estimateValue.textContent !== agreed) estimateValue.textContent = agreed;
+
+      if (agreed) {
+        mownLettering.style.removeProperty("clip-path");
+        if (mownLettering.textContent !== agreed) mownLettering.textContent = agreed;
+      } else if (mownGrass.classList.contains("is-mown")) {
+        // If reset interrupts the mower, fade only the part it already uncovered.
+        mownLettering.style.clipPath = getComputedStyle(mownLettering).clipPath;
+      }
+      mownGrass.classList.toggle("is-mown", Boolean(agreed));
     }
 
     function renderState(next, me, host) {

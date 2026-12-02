@@ -136,6 +136,8 @@ test("plays a private Fibonacci round across separate sessions, including a late
       await expect(roster(page).locator(".cow-tag:visible")).toHaveText(["8", "?"]);
       await expect(page.locator("#agreed-estimate")).toBeVisible();
       await expect(page.locator("#estimate-value")).toHaveText("8");
+      await expect(page.locator(".mown-lettering")).toBeVisible();
+      await expect(page.locator(".mown-lettering")).toHaveText("8");
       await expect(page.getByRole("link", { name: "View round result" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Reset", exact: true })).toHaveCount(page === host ? 1 : 0);
     }
@@ -147,6 +149,7 @@ test("plays a private Fibonacci round across separate sessions, including a late
       await expect(statuses(page)).toHaveText(["Waiting", "Waiting", "Waiting", "Waiting"]);
       await expect(roster(page).locator(".cow-tag:visible")).toHaveCount(0);
       await expect(page.locator("#agreed-estimate")).toBeHidden();
+      await expect(page.locator(".mown-lettering")).toBeHidden();
       await expect(page.locator("#card-dock")).toBeVisible();
       await expect(cardButtons(page)).toHaveText(deck);
       await expect(page.locator("#cards [aria-pressed=true]")).toHaveCount(0);
@@ -455,6 +458,22 @@ test("fits 50 cows at desktop and phone widths without moving survivors during r
   await expect.poll(() => tail.evaluate((element) => element.getAnimations().length)).toBe(0);
 });
 
+test("chooses the most common deck vote, ignoring uncertainty and breaking ties by deck order", async ({ page }) => {
+  await page.goto(site);
+  const results = await page.evaluate(() => {
+    const sizes = ["XS", "S", "M", "L", "XL", "?"];
+    return [
+      agreedVote(["3", "21", "3"], deck),
+      agreedVote(["21", "3"], deck),
+      agreedVote(["XL", "S", "M"], sizes),
+      agreedVote(["?", "5", "?", null], deck),
+      agreedVote([], deck),
+      agreedVote(["?", "?"], deck)
+    ];
+  });
+  expect(results).toEqual(["3", "21", "XL", "5", "", ""]);
+});
+
 test("keeps the deck keyboard-accessible and renders a reveal-only numeric estimate without fetching artwork", async ({ page }) => {
   const users = ["Alex", "Blair", "Casey", "Drew"].map((name, index) => ({ id: `u${index}`, name }));
   const requests = [];
@@ -483,6 +502,8 @@ test("keeps the deck keyboard-accessible and renders a reveal-only numeric estim
   await expect(first).toHaveCSS("border-bottom-width", "2px");
 
   const estimate = page.locator("#agreed-estimate");
+  const lettering = page.locator(".mown-lettering");
+  const mower = page.locator(".lawnmower");
   const resultLink = page.getByRole("link", { name: "View round result" });
   await expect(estimate).toBeHidden();
   await expect(resultLink).toBeHidden();
@@ -497,8 +518,11 @@ test("keeps the deck keyboard-accessible and renders a reveal-only numeric estim
     if (result === null) {
       await expect(estimate).toHaveText("No agreed estimate");
       await expect(estimate.locator("strong")).toBeHidden();
+      await expect(lettering).toBeHidden();
+      await expect(mower).toBeHidden();
     } else {
       await expect(estimate.locator("strong")).toHaveText(result);
+      await expect(lettering).toHaveText(result);
     }
     await expect(page.locator("#card-dock")).toBeHidden();
   }
@@ -511,6 +535,109 @@ test("keeps the deck keyboard-accessible and renders a reveal-only numeric estim
   await expect(first).toBeEnabled();
   expect(requests.filter((url) => !url.startsWith("data:"))).toEqual([site]);
 });
+
+for (const reducedMotion of ["no-preference", "reduce"]) {
+  test(`mows the foreground and clears it on reset with ${reducedMotion} motion`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    let connection;
+    const host = { id: "host", name: "Host", hasVoted: true };
+    const update = (revealed, users = [host]) => connection.send(JSON.stringify({
+      type: "state", hostId: host.id, users, revealed, votes: revealed ? { host: "21" } : null
+    }));
+    await page.routeWebSocket(backend, (route) => {
+      connection = route;
+      route.onMessage((data) => {
+        const { type } = JSON.parse(data);
+        if (type === "reveal") update(true);
+        if (type === "reset") update(false, [{ ...host, hasVoted: false }]);
+      });
+      route.send(JSON.stringify({ type: "welcome", userId: host.id }));
+      update(false);
+    });
+    await enterField(page, site, "Host", "Create field");
+
+    const estimate = page.locator("#agreed-estimate");
+    const grass = page.locator(".mown-grass");
+    const lettering = grass.locator(".mown-lettering");
+    const mower = grass.locator(".lawnmower");
+    const reveal = page.getByRole("button", { name: "Reveal", exact: true });
+    const reset = page.getByRole("button", { name: "Reset", exact: true });
+    await expect(grass).toBeHidden();
+    await reveal.click();
+    await expect(lettering).toBeVisible();
+    await expect(lettering).toHaveText("21");
+    const grassBounds = await grass.boundingBox();
+    const herdBounds = await page.locator("#participants").boundingBox();
+    expect(grassBounds.y).toBeGreaterThanOrEqual(herdBounds.y + herdBounds.height);
+
+    if (reducedMotion === "reduce") {
+      await expect(mower).toBeHidden();
+      expect(await grass.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+    } else {
+      const sweep = await grass.evaluate((el) => {
+        const mower = el.querySelector(".lawnmower");
+        const lettering = el.querySelector(".mown-lettering");
+        const mowerMotion = mower.getAnimations().find((animation) => animation.animationName === "mow-across");
+        const letterMotion = lettering.getAnimations().find((animation) => animation.animationName === "mow-lettering");
+        function sample(progress) {
+          for (const animation of [mowerMotion, letterMotion]) {
+            animation.currentTime = animation.effect.getTiming().duration * progress;
+          }
+          return {
+            mowerX: mower.getBoundingClientRect().x,
+            visibility: getComputedStyle(mower).visibility,
+            letteringClip: getComputedStyle(lettering).clipPath
+          };
+        }
+        return [sample(0.25), sample(0.75)];
+      });
+      expect(sweep[0].visibility).toBe("visible");
+      expect(sweep[1].mowerX - sweep[0].mowerX).toBeGreaterThan(grassBounds.width / 2);
+      expect(sweep.map(({ letteringClip }) => letteringClip)).toEqual(["inset(0px 75% 0px 0px)", "inset(0px 25% 0px 0px)"]);
+      await expect(mower).toBeHidden();
+      update(true, [host, { id: "late", name: "Late joiner", hasVoted: false }]);
+      await expect(roster(page)).toHaveCount(2);
+      expect(await mower.evaluate((el) => el.getAnimations().length)).toBe(0);
+    }
+
+    await reset.click();
+    await expect(estimate).toBeHidden();
+    const regrowth = await grass.evaluate((el) =>
+      el.getAnimations().some((animation) => animation.transitionProperty === "opacity")
+    );
+    expect(regrowth).toBe(reducedMotion === "no-preference");
+    if (reducedMotion === "reduce") await expect(grass).toHaveCSS("display", "none");
+    await expect(grass).toBeHidden();
+    await expect(card(page, "21")).toBeEnabled();
+
+    if (reducedMotion === "no-preference") {
+      await reveal.click();
+      await expect(lettering).toBeVisible();
+      const interruptedClip = await lettering.evaluate(async (el) => {
+        const [motion] = el.getAnimations();
+        motion.pause();
+        motion.currentTime = motion.effect.getTiming().duration * 0.1;
+        await motion.ready;
+        return getComputedStyle(el).clipPath;
+      });
+      expect(interruptedClip).toBe("inset(0px 90% 0px 0px)");
+      await reset.click();
+      await expect(estimate).toBeHidden();
+      const fadingClips = await grass.evaluate(async (el) => {
+        const clip = () => getComputedStyle(el.querySelector(".mown-lettering")).clipPath;
+        const fade = el.getAnimations().find((animation) => animation.transitionProperty === "opacity");
+        fade.pause();
+        await fade.ready;
+        return [0, 0.5, 0.99].map((progress) => {
+          fade.currentTime = fade.effect.getTiming().duration * progress;
+          return clip();
+        });
+      });
+      expect(fadingClips).toEqual([interruptedClip, interruptedClip, interruptedClip]);
+      await expect(grass).toBeHidden();
+    }
+  });
+}
 
 for (const { role, width } of [{ role: "host", width: 1280 }, { role: "participant", width: 390 }]) {
   test(`reclaims the card dock and preserves keyboard navigation for the ${role} at ${width}px`, async ({ page }) => {
