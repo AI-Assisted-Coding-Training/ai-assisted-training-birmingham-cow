@@ -1,6 +1,10 @@
 # dependencies
 node_modules/
 
+# Playwright
+test-results/
+playwright-report/
+
 # local backlog files (keep config tracked)
 .backlog/**
 !.backlog/config.json

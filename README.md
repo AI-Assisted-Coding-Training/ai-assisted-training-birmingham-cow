@@ -22,13 +22,28 @@ Preflight check: Copilot Chat must reply to `Hello`.
 2. Open it in VS Code.
 3. Open Copilot Chat and start working with the agent.
 
-To preview the Highland cow-themed coming-soon page locally, open `index.html` in a browser. Its illustration, favicon, and styles are all inline; no installation, external assets, or build step is needed.
+To preview the app, run `python3 -m http.server 8000 --bind 127.0.0.1` from the repository root and open <http://localhost:8000/>. The app needs no installation, external assets, or build step. Use localhost or the HTTPS deployment so the browser can copy the field link to the clipboard.
+
+Enter your name to create a field, then use **Copy link** to invite your team. Participants enter their names, choose a Fibonacci card, and see who has voted without seeing their votes. The host can **Reveal** the votes and **Reset** for another round. If you lose your connection, **Rejoin** returns you to the field as a new participant without your previous vote.
+
+## Testing
+
+Playwright is only a development dependency. Use Node.js 20 or newer to run the browser checks:
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+```
+
+The tests serve the app locally and use the live backend for gameplay. They use isolated browser sessions and randomly generated fields, with controlled connection failures for rejection and shutdown checks. For a manual check, open the local preview in one browser, join its copied link from two other browser windows, then vote, change a vote, reveal, and reset. Verify that only the host has the round controls and that no vote values appear in the participant list until reveal.
 
 ## Project structure
 
 | Path | Contents |
 |---|---|
-| `index.html` | Complete coming-soon page, including its styles |
+| `index.html` | Complete application, including its styles and JavaScript |
+| `tests/` | Playwright browser checks |
 | `.github/workflows/deploy-pages.yml` | GitHub Pages deployment workflow |
 | `docs/` | Project documentation, including the [API contract](docs/api-contract.md) |
 | `.agents/skills/` | Agent skills |

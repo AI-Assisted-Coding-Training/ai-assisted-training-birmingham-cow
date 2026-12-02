@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Udder Consensus is a planning poker app coming soon. Gather your herd for better estimates, with a little Highland spirit.">
+  <meta name="description" content="Udder Consensus is a planning poker app for teams to estimate together using Fibonacci cards.">
   <meta name="theme-color" content="#182923">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23182923'/%3E%3Cpath d='M20 28Q3 30 4 9Q11 22 24 20M44 28Q61 30 60 9Q53 22 40 20' fill='%23f2dfb6'/%3E%3Cpath d='M15 22L24 13L30 17L37 12L49 23L46 49L32 57L18 49Z' fill='%23be713c'/%3E%3Cellipse cx='32' cy='43' rx='13' ry='9' fill='%23e4b587'/%3E%3Cpath d='M24 42h3m10 0h3' stroke='%23452c20' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-  <title>Udder Consensus | Coming soon</title>
+  <title>Udder Consensus | Planning poker</title>
   <style>
     :root {
       color-scheme: dark;
@@ -16,6 +16,7 @@
     }
 
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
 
     body {
       margin: 0;
@@ -42,35 +43,18 @@
 
     main {
       flex: 1;
+      padding-block: 4rem;
+    }
+
+    .entry {
       display: grid;
       grid-template-columns: 1.2fr 1fr;
       align-items: center;
       gap: 3rem;
-      padding-block: 4rem;
-    }
-
-    .status {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.55rem;
-      border: 1px solid #69735a;
-      border-radius: 2rem;
-      padding: 0.45rem 0.85rem;
-      color: #f0c99a;
-      font-size: 0.85rem;
-      font-weight: 600;
-    }
-
-    .status::before {
-      content: "";
-      width: 0.45rem;
-      height: 0.45rem;
-      border-radius: 50%;
-      background: #eab17b;
     }
 
     h1 {
-      margin: 1.5rem 0;
+      margin: 0 0 1.5rem;
       font-size: clamp(2.7rem, 6vw, 4.8rem);
       letter-spacing: -0.055em;
       line-height: 1.08;
@@ -85,11 +69,83 @@
       line-height: 1.75;
     }
 
-    .note {
-      margin-top: 2rem;
-      color: #c8d0bc;
-      font-size: 0.9rem;
-      line-height: 1.6;
+    form, .round { max-width: 40rem; }
+    form { margin-top: 2rem; }
+    label { display: block; font-weight: 700; }
+
+    input, button {
+      min-height: 2.75rem;
+      border: 1px solid #aeb9a3;
+      border-radius: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      font: inherit;
+    }
+
+    input {
+      width: 100%;
+      min-width: 0;
+      background: #182923;
+      color: inherit;
+    }
+
+    button {
+      background: #eab17b;
+      color: #182923;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:disabled { opacity: 0.6; cursor: default; }
+    :focus-visible { outline: 2px solid #fbf3e5; outline-offset: 3px; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+
+    .controls input { flex: 1 1 14rem; }
+    .hint { margin-block: 0.35rem; color: #c8d0bc; }
+    .feedback { color: #f0c99a; }
+    .feedback:empty { margin: 0; }
+
+    .round > section, fieldset {
+      margin: 1.5rem 0;
+      padding: 0;
+      border: 0;
+      min-width: 0;
+    }
+
+    h2, legend { margin: 0; font-size: 1.25rem; font-weight: 700; }
+    legend { padding: 0; }
+
+    .cards button {
+      min-width: 3rem;
+      background: #182923;
+      color: #fbf3e5;
+    }
+
+    .cards button[aria-pressed="true"] {
+      background: #eab17b;
+      color: #182923;
+      border-color: #eab17b;
+    }
+
+    .roster { margin: 0.75rem 0; padding: 0; list-style: none; }
+
+    .roster li {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid #69735a;
+    }
+
+    .roster span {
+      overflow-wrap: anywhere;
+      min-width: 0;
     }
 
     .highland-scene {
@@ -121,7 +177,8 @@
     }
 
     @media (max-width: 700px) {
-      main { grid-template-columns: 1fr; gap: 2rem; padding-block: 2rem; }
+      main { padding-block: 2rem; }
+      .entry { grid-template-columns: 1fr; gap: 2rem; }
       .highland-scene { max-width: 24rem; }
     }
   </style>
@@ -129,13 +186,21 @@
 <body>
   <header><span class="brand-mark" aria-hidden="true">///</span>Udder Consensus</header>
   <main>
-    <section aria-labelledby="headline">
-      <div class="status">Coming soon</div>
-      <h1 id="headline">Better estimates.<br><span>Made together.</span></h1>
-      <p class="intro">Gather your herd. A simple space for your team to vote, reveal, and agree. Less guesswork. A little Highland spirit.</p>
-      <p class="note">Our shaggy friend is getting the cards ready. Check back soon.</p>
-    </section>
-    <figure class="highland-scene">
+    <div id="entry" class="entry">
+      <section aria-labelledby="headline">
+        <h1 id="headline">Better estimates.<br><span>Made together.</span></h1>
+        <p id="entry-intro" class="intro">Create a field and share the link. Your team can vote privately and reveal their estimates together.</p>
+        <form id="entry-form" novalidate>
+          <label for="display-name">Your name</label>
+          <p id="name-hint" class="hint">Use 1 to 32 characters.</p>
+          <div class="controls">
+            <input id="display-name" type="text" autocomplete="nickname" required aria-describedby="name-hint entry-status">
+            <button id="start" type="submit">Create field</button>
+          </div>
+          <p id="entry-status" class="feedback" role="status"></p>
+        </form>
+      </section>
+      <figure class="highland-scene">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 440" role="img" aria-labelledby="cow-title cow-description">
         <title id="cow-title">Your Highland planning partner</title>
         <desc id="cow-description">A ginger Highland cow with sweeping cream horns and a shaggy fringe peeks over planning poker cards numbered 3, 5, and 8, against green rolling hills.</desc>
@@ -184,8 +249,285 @@
         </g>
       </svg>
       <figcaption>Big horns. Small estimates. Happy herd.</figcaption>
-    </figure>
+      </figure>
+    </div>
+
+    <section id="round" class="round" aria-labelledby="round-title" hidden>
+      <h1 id="round-title" tabindex="-1">Estimation field</h1>
+      <div id="share" hidden>
+        <label for="share-link">Shareable field link</label>
+        <div class="controls">
+          <input id="share-link" type="url" readonly>
+          <button id="copy-link" type="button">Copy link</button>
+        </div>
+        <p id="copy-status" class="feedback" role="status"></p>
+      </div>
+      <fieldset id="vote-deck">
+        <legend>Fibonacci cards</legend>
+        <p id="vote-instructions" class="hint"></p>
+        <div id="cards" class="cards controls"></div>
+      </fieldset>
+      <div id="host-controls" class="controls" hidden>
+        <button id="reveal" type="button">Reveal</button>
+        <button id="reset" type="button">Reset</button>
+      </div>
+      <p id="round-status" class="feedback" role="status"></p>
+      <section aria-labelledby="participants-title">
+        <h2 id="participants-title">Participants</h2>
+        <ul id="participants" class="roster" role="list"></ul>
+      </section>
+    </section>
+
+    <section id="disconnected" aria-labelledby="disconnected-title" hidden>
+      <h1 id="disconnected-title">Connection lost</h1>
+      <p class="intro">Rejoin to get back into the field. You'll join as a new participant.</p>
+      <button id="rejoin" type="button">Rejoin</button>
+      <p id="rejoin-status" class="feedback" role="status"></p>
+    </section>
   </main>
   <footer>Udder Consensus &middot; Bringing the herd together, one estimate at a time.</footer>
+  <script>
+    const backend = "wss://planning-poker-backend-ymq7.onrender.com/ws";
+    const deck = ["1", "2", "3", "5", "8", "13", "21", "?"];
+    const roomPattern = /^[a-z0-9]{4,32}(?:-[a-z0-9]{4,32})*$/;
+    const requestedRoom = new URLSearchParams(location.search).get("room");
+    const invitedRoom = requestedRoom && requestedRoom.length <= 128 && roomPattern.test(requestedRoom)
+      ? requestedRoom : null;
+    const joinFailed = "Couldn't join. This field may be full or the connection is unavailable. Try again.";
+
+    const entry = document.getElementById("entry");
+    const nameInput = document.getElementById("display-name");
+    const startButton = document.getElementById("start");
+    const entryStatus = document.getElementById("entry-status");
+    const round = document.getElementById("round");
+    const share = document.getElementById("share");
+    const shareLink = document.getElementById("share-link");
+    const copyStatus = document.getElementById("copy-status");
+    const voteDeck = document.getElementById("vote-deck");
+    const voteInstructions = document.getElementById("vote-instructions");
+    const participants = document.getElementById("participants");
+    const hostControls = document.getElementById("host-controls");
+    const revealButton = document.getElementById("reveal");
+    const resetButton = document.getElementById("reset");
+    const roundStatus = document.getElementById("round-status");
+    const disconnected = document.getElementById("disconnected");
+    const rejoinButton = document.getElementById("rejoin");
+    const rejoinStatus = document.getElementById("rejoin-status");
+
+    let roomId;
+    let displayName;
+    let socket;
+    let userId;
+    let snapshot;
+    let selectedVote;
+
+    if (invitedRoom) {
+      document.getElementById("headline").textContent = "Join a field";
+      document.getElementById("entry-intro").textContent = "Enter your name to join your team's estimation field.";
+      startButton.textContent = "Join field";
+    } else if (requestedRoom !== null) {
+      entryStatus.textContent = "This field link is invalid. Ask for a new link or create a field below.";
+    }
+
+    const cards = document.getElementById("cards");
+    const voteButtons = deck.map((value) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = value;
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("click", () => {
+        if (send({ type: "vote", value })) {
+          selectedVote = value;
+          renderSelection();
+        }
+      });
+      cards.append(button);
+      return button;
+    });
+
+    function showView(active) {
+      for (const view of [entry, round, disconnected]) {
+        view.hidden = view !== active;
+      }
+    }
+
+    function renderSelection() {
+      voteButtons.forEach((button, index) => {
+        button.setAttribute("aria-pressed", String(selectedVote === deck[index]));
+      });
+    }
+
+    function voteFor(state, id) {
+      return Object.hasOwn(state.votes, id) ? state.votes[id] : null;
+    }
+
+    function renderState(next, me) {
+      const hadVote = snapshot?.users.some((participant) => participant.id === userId && participant.hasVoted);
+      if (next.revealed) {
+        selectedVote = voteFor(next, userId);
+      } else if (snapshot?.revealed || (hadVote && !me.hasVoted)) {
+        selectedVote = null;
+      }
+      snapshot = next;
+
+      const isHost = next.hostId === userId;
+      share.hidden = !isHost;
+      hostControls.hidden = !isHost;
+      revealButton.disabled = next.revealed;
+      resetButton.disabled = !next.revealed && !next.users.some((participant) => participant.hasVoted);
+      voteDeck.disabled = next.revealed;
+      voteInstructions.textContent = next.revealed
+        ? "Votes are revealed. Wait for the host to reset the round."
+        : "Choose a card. Your vote is private until reveal.";
+      renderSelection();
+
+      participants.replaceChildren(...next.users.map((participant) => {
+        const row = document.createElement("li");
+        const name = document.createElement("span");
+        name.textContent = participant.name + (participant.id === userId ? " (you)" : "");
+        const status = document.createElement("span");
+        status.textContent = next.revealed
+          ? voteFor(next, participant.id) ?? "No vote"
+          : participant.hasVoted ? "Voted" : "Waiting";
+        row.append(name, status);
+        return row;
+      }));
+    }
+
+    function connect(rejoining = false) {
+      const button = rejoining ? rejoinButton : startButton;
+      const status = rejoining ? rejoinStatus : entryStatus;
+      const url = new URL(backend);
+      url.search = new URLSearchParams({ room: roomId, name: displayName, deck: "fibonacci" });
+      button.disabled = true;
+      nameInput.readOnly = true;
+      status.textContent = rejoining ? "Rejoining field..." : "Connecting...";
+      userId = null;
+      snapshot = null;
+      selectedVote = null;
+      roundStatus.textContent = "";
+      copyStatus.textContent = "";
+      let joined = false;
+
+      function finishAttempt() {
+        button.disabled = false;
+        nameInput.readOnly = false;
+      }
+
+      function connectionFailed() {
+        finishAttempt();
+        status.textContent = rejoining || invitedRoom
+          ? joinFailed : "Couldn't create a field. Check your connection and try again.";
+        button.focus();
+      }
+
+      let connection;
+      try {
+        connection = new WebSocket(url);
+      } catch (error) {
+        if (!(error instanceof DOMException)) throw error;
+        connectionFailed();
+        return;
+      }
+      socket = connection;
+
+      connection.addEventListener("message", (event) => {
+        let message;
+        const feedback = joined ? roundStatus : status;
+        try {
+          message = JSON.parse(event.data);
+        } catch (error) {
+          if (!(error instanceof SyntaxError)) throw error;
+          feedback.textContent = "The server sent an unexpected message.";
+          return;
+        }
+
+        if (message?.type === "welcome" && typeof message.userId === "string") {
+          userId = message.userId;
+        } else if (message?.type === "state" && Array.isArray(message.users) &&
+          typeof message.revealed === "boolean" && (!message.revealed || message.votes)) {
+          const me = message.users.find((participant) => participant.id === userId);
+          if (!me) {
+            feedback.textContent = "The server hasn't confirmed your place in the field.";
+            return;
+          }
+          renderState(message, me);
+          if (!joined) {
+            joined = true;
+            finishAttempt();
+            status.textContent = "";
+            const link = new URL(location.href);
+            link.search = "";
+            link.hash = "";
+            link.searchParams.set("room", roomId);
+            shareLink.value = link.href;
+            showView(round);
+            document.getElementById("round-title").focus();
+          }
+        } else if (message?.type === "error" && typeof message.message === "string") {
+          feedback.textContent = message.message;
+        } else {
+          feedback.textContent = "The server sent an unexpected message.";
+        }
+      });
+
+      connection.addEventListener("close", () => {
+        socket = null;
+        if (joined) {
+          showView(disconnected);
+          rejoinButton.focus();
+        } else {
+          // Browsers do not expose the HTTP status of a failed WebSocket upgrade.
+          connectionFailed();
+        }
+      });
+    }
+
+    function send(message) {
+      if (socket?.readyState !== WebSocket.OPEN) {
+        roundStatus.textContent = "The connection isn't available. Wait for the Rejoin option.";
+        return false;
+      }
+      roundStatus.textContent = "";
+      socket.send(JSON.stringify(message));
+      return true;
+    }
+
+    document.getElementById("entry-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (startButton.disabled) return;
+      const name = nameInput.value.trim();
+      if (name.length < 1 || name.length > 32) {
+        nameInput.setAttribute("aria-invalid", "true");
+        entryStatus.textContent = "Please enter a name between 1 and 32 characters.";
+        nameInput.focus();
+        return;
+      }
+      nameInput.removeAttribute("aria-invalid");
+      displayName = name;
+      roomId = invitedRoom ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
+        (byte) => byte.toString(16).padStart(2, "0")).join("");
+      connect();
+    });
+
+    document.getElementById("copy-link").addEventListener("click", async () => {
+      if (navigator.clipboard) {
+        try {
+          await navigator.clipboard.writeText(shareLink.value);
+          copyStatus.textContent = "Link copied.";
+          return;
+        } catch (error) {
+          if (!(error instanceof DOMException)) throw error;
+        }
+      }
+      shareLink.select();
+      copyStatus.textContent = "Couldn't copy automatically. Copy the selected link.";
+    });
+
+    revealButton.addEventListener("click", () => send({ type: "reveal" }));
+    resetButton.addEventListener("click", () => send({ type: "reset" }));
+    rejoinButton.addEventListener("click", () => connect(true));
+    window.addEventListener("pagehide", () => socket?.close());
+  </script>
 </body>
 </html>
