@@ -1,0 +1,215 @@
+const { expect, test } = require("@playwright/test");
+const { once } = require("node:events");
+const { readFile } = require("node:fs/promises");
+const { createServer } = require("node:http");
+const { join } = require("node:path");
+
+const sitePath = "/planning-poker/";
+const backend = /^wss:\/\/planning-poker-backend-ymq7\.onrender\.com\/ws\?/;
+const deck = ["1", "2", "3", "5", "8", "13", "21", "?"];
+const departureTimeout = 45_000; // Allow for the live backend's 30s heartbeat and 10s timeout.
+let server;
+let site;
+
+test.beforeAll(async () => {
+  const html = await readFile(join(__dirname, "..", "index.html"));
+  server = createServer((request, response) => {
+    if (request.url.split("?")[0] === sitePath) {
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(html);
+    } else {
+      response.writeHead(404).end();
+    }
+  });
+  server.on("upgrade", (request, socket) => {
+    if (request.url === "/full") {
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+    } else {
+      socket.destroy();
+    }
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  site = `http://127.0.0.1:${server.address().port}${sitePath}`;
+});
+
+test.afterAll(async () => {
+  if (server?.listening) {
+    await new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+  }
+});
+
+function cardButtons(page) {
+  return page.getByRole("group", { name: "Fibonacci cards" }).getByRole("button");
+}
+
+function card(page, value) {
+  return page.getByRole("group", { name: "Fibonacci cards" }).getByRole("button", { name: value, exact: true });
+}
+
+function roster(page) {
+  return page.getByRole("list").getByRole("listitem");
+}
+
+async function enterField(page, url, name, action) {
+  await page.goto(url);
+  await page.getByRole("textbox", { name: "Your name" }).fill(name);
+  await page.getByRole("button", { name: action }).click();
+  await expect(page.getByRole("heading", { name: "Estimation field" })).toBeVisible({ timeout: 15_000 });
+}
+
+test("plays a private Fibonacci round in three separate sessions", async ({ page: host, context, browser }) => {
+  test.setTimeout(90_000);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const voterContext = await browser.newContext();
+  const observerContext = await browser.newContext();
+  try {
+    await enterField(host, site, "Host", "Create field");
+    const shareLink = await host.getByRole("textbox", { name: "Shareable field link" }).inputValue();
+    expect(new URL(shareLink).pathname).toBe(sitePath);
+    expect(new URL(shareLink).searchParams.get("room")).toMatch(/^[a-f0-9]{32}$/);
+    await host.getByRole("button", { name: "Copy link" }).click();
+    await expect(host.getByText("Link copied.")).toBeVisible();
+    expect(await host.evaluate(() => navigator.clipboard.readText())).toBe(shareLink);
+
+    const voter = await voterContext.newPage();
+    const observer = await observerContext.newPage();
+    await enterField(voter, shareLink, "Voter", "Join field");
+    await enterField(observer, shareLink, "Observer", "Join field");
+    const pages = [host, voter, observer];
+
+    for (const [index, page] of pages.entries()) {
+      const rosterBefore = ["HostWaiting", "VoterWaiting", "ObserverWaiting"];
+      rosterBefore[index] = rosterBefore[index].replace("Waiting", " (you)Waiting");
+      await expect(roster(page)).toHaveText(rosterBefore);
+      await expect(cardButtons(page)).toHaveText(deck);
+      for (const action of ["Reveal", "Reset"]) {
+        await expect(page.getByRole("button", { name: action, exact: true })).toHaveCount(index === 0 ? 1 : 0);
+      }
+    }
+
+    await card(host, "2").click();
+    await expect(card(host, "2")).toHaveAttribute("aria-pressed", "true");
+    await card(host, "8").click();
+    await expect(card(host, "2")).toHaveAttribute("aria-pressed", "false");
+    await expect(card(host, "8")).toHaveAttribute("aria-pressed", "true");
+    await card(voter, "?").click();
+    await expect(card(voter, "?")).toHaveAttribute("aria-pressed", "true");
+
+    for (const page of pages) {
+      await expect(roster(page)).toHaveText([/^Host(?: \(you\))?Voted$/, /^Voter(?: \(you\))?Voted$/, /^Observer(?: \(you\))?Waiting$/]);
+    }
+    await expect(card(voter, "8")).toHaveAttribute("aria-pressed", "false");
+    await expect(card(observer, "?")).toHaveAttribute("aria-pressed", "false");
+
+    await host.getByRole("button", { name: "Reveal", exact: true }).click();
+    for (const page of pages) {
+      await expect(roster(page)).toHaveText([/^Host(?: \(you\))?8$/, /^Voter(?: \(you\))?\?$/, /^Observer(?: \(you\))?No vote$/]);
+      for (const value of deck) {
+        await expect(card(page, value)).toBeDisabled();
+      }
+    }
+
+    await host.getByRole("button", { name: "Reset", exact: true }).click();
+    for (const page of pages) {
+      await expect(roster(page)).toHaveText([/^Host(?: \(you\))?Waiting$/, /^Voter(?: \(you\))?Waiting$/, /^Observer(?: \(you\))?Waiting$/]);
+      await expect(page.locator("#cards [aria-pressed=true]")).toHaveCount(0);
+    }
+    await card(observer, "13").click();
+    await expect(roster(host).last()).toHaveText("ObserverVoted");
+    await observer.goto("about:blank");
+    for (const page of [host, voter]) {
+      await expect(roster(page)).toHaveCount(2, { timeout: departureTimeout });
+      await expect(roster(page).filter({ hasText: "Observer" })).toHaveCount(0);
+    }
+  } finally {
+    await Promise.all([voterContext.close(), observerContext.close()]);
+  }
+});
+
+test("validates the trimmed name before opening a socket", async ({ page }) => {
+  const connections = [];
+  await page.routeWebSocket(backend, (route) => {
+    const name = new URL(route.url()).searchParams.get("name");
+    connections.push(name);
+    route.send(JSON.stringify({ type: "welcome", userId: "self" }));
+    route.send(JSON.stringify({
+      type: "state", hostId: "self", revealed: false, votes: null,
+      users: [{ id: "self", name, hasVoted: false }]
+    }));
+  });
+  await page.goto(site);
+  const nameInput = page.getByRole("textbox", { name: "Your name" });
+  const create = page.getByRole("button", { name: "Create field" });
+  for (const invalid of ["", "   ", "a".repeat(33)]) {
+    await nameInput.fill(invalid);
+    await create.click();
+    await expect(page.getByText("Please enter a name between 1 and 32 characters.")).toBeVisible();
+    await expect(nameInput).toHaveAttribute("aria-invalid", "true");
+  }
+  expect(connections).toEqual([]);
+  await enterField(page, site, " A ", "Create field");
+  await enterField(page, site, "a".repeat(32), "Create field");
+  expect(connections).toEqual(["A", "a".repeat(32)]);
+});
+
+for (const [path, reason] of [["/full", "the handshake is rejected with HTTP 403"], ["/unavailable", "the connection fails"]]) {
+  test(`shows a retryable join message when ${reason}`, async ({ page }) => {
+    await page.addInitScript((target) => {
+      const BrowserWebSocket = window.WebSocket;
+      window.WebSocket = class extends BrowserWebSocket {
+        constructor() { super(target); }
+      };
+    }, new URL(path, site).href.replace(/^http:/, "ws:"));
+    await page.goto(`${site}?room=test-room`);
+    const name = page.getByRole("textbox", { name: "Your name" });
+    const joinField = page.getByRole("button", { name: "Join field" });
+    await name.fill("Guest");
+    await joinField.click();
+    await expect(page.getByText("Couldn't join. This field may be full or the connection is unavailable. Try again.")).toBeVisible();
+    await expect(joinField).toBeEnabled();
+    await expect(name).toHaveValue("Guest");
+  });
+}
+
+test("rejoins after server shutdown as a new participant without a vote", async ({ page: host, browser }) => {
+  test.setTimeout(90_000);
+  const guestContext = await browser.newContext();
+  try {
+    await enterField(host, site, "Host", "Create field");
+    const shareLink = await host.getByRole("textbox", { name: "Shareable field link" }).inputValue();
+    const guest = await guestContext.newPage();
+    const identities = [];
+    let activeRoute;
+    let upstream;
+
+    await guest.routeWebSocket(backend, (route) => {
+      activeRoute = route;
+      upstream = route.connectToServer();
+      upstream.onMessage((raw) => {
+        const message = JSON.parse(raw.toString());
+        if (message.type === "welcome") identities.push(message.userId);
+        route.send(raw);
+      });
+    });
+    await enterField(guest, shareLink, "Guest", "Join field");
+    activeRoute.send(JSON.stringify({ type: "error", message: "Rate limit exceeded" }));
+    await expect(guest.getByText("Rate limit exceeded")).toBeVisible();
+    await card(guest, "3").click();
+    await expect(roster(host).last()).toHaveText("GuestVoted");
+
+    await activeRoute.close({ code: 1001, reason: "server_shutdown" });
+    await upstream.close();
+    await expect(guest.getByRole("heading", { name: "Connection lost" })).toBeVisible();
+    await expect(roster(host)).toHaveCount(1, { timeout: departureTimeout });
+    await guest.getByRole("button", { name: "Rejoin", exact: true }).click();
+    await expect(guest.getByRole("heading", { name: "Estimation field" })).toBeVisible({ timeout: 15_000 });
+    expect(identities).toHaveLength(2);
+    expect(identities[1]).not.toBe(identities[0]);
+    await expect(roster(host).last()).toHaveText("GuestWaiting");
+    await expect(card(guest, "3")).toHaveAttribute("aria-pressed", "false");
+  } finally {
+    await guestContext.close();
+  }
+});
